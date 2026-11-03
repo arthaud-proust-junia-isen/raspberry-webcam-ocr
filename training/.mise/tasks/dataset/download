@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#MISE description="Télécharge le dataset MNIST dans dataset/"
+#MISE dir="{{config_root}}"
+set -euo pipefail
+
+# Miroir Google : yann.lecun.com est souvent hors ligne
+BASE_URL="https://storage.googleapis.com/cvdf-datasets/mnist"
+mkdir -p dataset
+
+for f in train-images-idx3-ubyte train-labels-idx1-ubyte t10k-images-idx3-ubyte t10k-labels-idx1-ubyte; do
+  if [ -f "dataset/$f" ]; then
+    echo "$f déjà présent"
+    continue
+  fi
+  echo "Téléchargement de $f..."
+  curl -fsSL "$BASE_URL/$f.gz" | gunzip > "dataset/$f.tmp"
+  mv "dataset/$f.tmp" "dataset/$f"
+done

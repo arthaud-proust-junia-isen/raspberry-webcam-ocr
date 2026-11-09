@@ -1,0 +1,5 @@
+[tasks.webcam]
+description = "Live view of the Raspberry Pi camera (needs ffplay)"
+run = """
+ssh marchoust 'rpicam-vid -v 0 -n -t 0 --width 1280 --height 720 --framerate 30 --bitrate 2000000 --inline --intra 15 --low-latency --libav-format h264 -o -' | ffplay -f h264 -fflags nobuffer -flags low_delay -framedrop -probesize 32768 -analyzeduration 100000 -i -
+"""

@@ -15,10 +15,7 @@ Script de prétraitement des chiffres manuscrits personnalisés vers le format M
 6. Normalisation des intensités sur [0, 255].
 7. Placement dans un canevas 28x28 et centrage par calcul du centre de masse
    (barycentre des intensités).
-8. Export :
-   - Images individuelles BMP 8-bit 28x28 (faciles à relire en C et Python)
-   - Fichiers binaires IDX MNIST (custom-images-idx3-ubyte & custom-labels-idx1-ubyte)
-   - Planche d'aperçu visuel (preview_custom_digits.png)
+8. Export des fichiers binaires IDX MNIST (custom-images-idx3-ubyte & custom-labels-idx1-ubyte).
 """
 
 import argparse
@@ -209,32 +206,6 @@ def save_idx_files(images: np.ndarray, labels: np.ndarray, output_dir: Path) -> 
     return img_path, lbl_path
 
 
-def save_preview_grid(images: np.ndarray, labels: np.ndarray, output_path: Path) -> None:
-    """
-    Génère une planche d'aperçu (grille 10 lignes x 20 colonnes) en utilisant uniquement PIL
-    pour ne pas dépendre de matplotlib.
-    """
-    cell_size = 28
-    pad = 2
-    # Organiser par chiffre (0 à 9)
-    grid_rows = 10
-    counts = [int((labels == d).sum()) for d in range(10)]
-    grid_cols = max(counts) if any(counts) else 20
-
-    width = grid_cols * (cell_size + pad) + pad
-    height = grid_rows * (cell_size + pad) + pad
-    grid_img = np.full((height, width), 40, dtype=np.uint8)  # Bordure gris foncé
-
-    for digit in range(10):
-        digit_imgs = images[labels == digit]
-        for col_idx, img in enumerate(digit_imgs):
-            y0 = pad + digit * (cell_size + pad)
-            x0 = pad + col_idx * (cell_size + pad)
-            grid_img[y0 : y0 + cell_size, x0 : x0 + cell_size] = img
-
-    Image.fromarray(grid_img, mode="L").save(output_path)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Prétraitement des chiffres manuscrits personnalisés au format MNIST (28x28)."
@@ -249,7 +220,7 @@ def main() -> None:
         "--output-dir",
         type=str,
         default="data/custom_digits_28x28",
-        help="Dossier de sortie pour les images 28x28 et les fichiers IDX",
+        help="Dossier de sortie pour les fichiers IDX",
     )
     parser.add_argument(
         "--target-stroke",
@@ -280,11 +251,6 @@ def main() -> None:
         label = parse_label_from_filename(filepath)
         img_28 = preprocess_single_image(filepath, target_stroke_px=args.target_stroke)
 
-        # Sauvegarde en BMP 8-bit niveaux de gris (idéal pour la lecture en C et Python)
-        out_name = Path(filepath).stem + ".bmp"
-        out_bmp_path = output_dir / out_name
-        Image.fromarray(img_28, mode="L").save(out_bmp_path, format="BMP")
-
         processed_images.append(img_28)
         labels.append(label)
 
@@ -294,15 +260,9 @@ def main() -> None:
     # Sauvegarde au format binaire IDX de MNIST
     img_idx_path, lbl_idx_path = save_idx_files(images_arr, labels_arr, output_dir)
 
-    # Génération de la planche de vérification visuelle
-    preview_path = output_dir / "preview_grid.png"
-    save_preview_grid(images_arr, labels_arr, preview_path)
-
     print(f"Prétraitement terminé avec succès : {len(files)} images traitées.")
-    print(f"  - Dossier BMP 28x28 (8-bit) : {output_dir}/")
     print(f"  - Fichier IDX images        : {img_idx_path}")
     print(f"  - Fichier IDX labels        : {lbl_idx_path}")
-    print(f"  - Planche d'aperçu visuel   : {preview_path}")
     print(
         f"  - Statistiques des pixels   : min={images_arr.min()}, max={images_arr.max()}, "
         f"moyenne={images_arr.mean():.2f}, écart-type={images_arr.std():.2f}"

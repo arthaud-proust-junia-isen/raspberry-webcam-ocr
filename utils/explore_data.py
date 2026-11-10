@@ -20,19 +20,44 @@ def explore(dataset):
     print("\nChiffre | " + " | ".join(f"{name:>14}" for name in dataset))
     for d in range(n_classes):
         print(f"{d:7} | " + " | ".join(f"{c[d]:6} ({c[d] / c.sum():5.1%})" for c in counts.values()))
+    for name, c in counts.items():
+        print(f"[{name}] effectif moyen par classe={c.mean():.1f} écart-type={c.std():.1f} "
+              f"(coefficient de variation={c.std() / c.mean():.1%}, en proportion={c.std() / c.sum():.2%})")
 
-    first_name, (x0, y0) = next(iter(dataset.items()))
-    fig, axes = plt.subplots(2, 2, figsize=(12, 9))
-    ax = axes[0, 0]
+    fig, (ax, ax_table) = plt.subplots(1, 2, figsize=(14, 6), width_ratios=[3, 2])
     width = 0.8 / len(counts)
     for k, (name, c) in enumerate(counts.items()):
         ax.bar(np.arange(n_classes) + (k - (len(counts) - 1) / 2) * width, c / c.sum(), width, label=name)
     ax.set(title='Distribution des classes', xlabel='Chiffre', ylabel='Proportion', xticks=range(n_classes))
     ax.legend()
 
-    ax = axes[0, 1]
+    columns = [f'{name} {col}' for name in counts for col in ('images', '%')]
+    rows = [str(d) for d in range(n_classes)] + ['Moyenne', 'Écart-type', 'Coef. variation']
+    cells = [[v for c in counts.values() for v in (f'{c[d]}', f'{c[d] / c.sum():.2%}')] for d in range(n_classes)]
+    cells += [[v for c in counts.values() for v in (f'{c.mean():.1f}', f'{1 / n_classes:.2%}')],
+              [v for c in counts.values() for v in (f'{c.std():.1f}', f'{c.std() / c.sum():.2%}')],
+              [v for c in counts.values() for v in (f'{c.std() / c.mean():.1%}', '')]]
+    ax_table.axis('off')
+    table = ax_table.table(cellText=cells, rowLabels=rows, colLabels=columns, loc='center')
+    table.scale(1, 1.4)
+    fig.tight_layout()
+
+    first_name, (x0, y0) = next(iter(dataset.items()))
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+    ax = axes[0, 0]
     ax.hist(x0.ravel(), bins=256, log=True)
     ax.set(title=f'Histogramme des pixels ({first_name}, échelle log)', xlabel='Intensité')
+
+    ax = axes[0, 1]
+    xs = [x.astype(np.float64) for x, _ in dataset.values()]
+    rows = ['Images', 'Min', 'Max', 'Moyenne', 'Écart-type', 'Moyenne /255', 'Écart-type /255', 'Pixels nuls']
+    cells = [[f'{len(x)}' for x in xs], [f'{x.min():.0f}' for x in xs], [f'{x.max():.0f}' for x in xs],
+             [f'{x.mean():.2f}' for x in xs], [f'{x.std():.2f}' for x in xs],
+             [f'{x.mean() / 255:.4f}' for x in xs], [f'{x.std() / 255:.4f}' for x in xs],
+             [f'{(x == 0).mean():.1%}' for x in xs]]
+    ax.axis('off')
+    ax.set_title('Statistiques des pixels')
+    ax.table(cellText=cells, rowLabels=rows, colLabels=list(dataset), loc='center').scale(1, 1.6)
 
     ax = axes[1, 0]
     ax.imshow(x0.mean(axis=0), cmap='gray')

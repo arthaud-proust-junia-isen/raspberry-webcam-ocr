@@ -6,16 +6,20 @@ uv = "latest"
 _.python.venv = { path = ".venv", create = true }
 
 [tasks.webcam]
-description = "Live view of the Raspberry Pi camera (needs ffplay)"
+description = "Vue en live de la Raspberry Pi camera (nécessite ffplay)"
 run = """
 ssh marchoust 'rpicam-vid -v 0 -n -t 0 --width 1280 --height 720 --framerate 30 --bitrate 2000000 --inline --intra 15 --low-latency --libav-format h264 -o -' | ffplay -f h264 -fflags nobuffer -flags low_delay -framedrop -probesize 32768 -analyzeduration 100000 -i -
 """
 
 [tasks.install]
-description = "Install dependencies"
+description = "Installe les dépendances"
 alias = "i"
 run = "uv pip install -r requirements.txt"
 
-[tasks."dataset:show"]
-description = "Show random dataset images"
+[tasks."data:mnist:show"]
+description = "Affiche des images du MNIST aléatoire"
 run = "python training/show_dataset.py"
+
+[tasks.setup]
+description = "Mets en place le projet"
+run = ["mise install", "mise run install", "mise run data:mnist:download"]

@@ -1,0 +1,8 @@
+#!/usr/bin/env python
+#MISE description="Affiche des images du MNIST aléatoire"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils"}
+from data_mnist import load_mnist
+from preview_data import preview
+
+preview(load_mnist())

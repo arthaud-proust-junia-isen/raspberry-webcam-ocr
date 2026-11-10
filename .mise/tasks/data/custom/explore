@@ -1,0 +1,9 @@
+#!/usr/bin/env python
+#MISE description="Explore les chiffres custom : distribution des classes, statistiques des pixels"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils"}
+#MISE depends=["data:custom:preprocess"]
+from data_custom import load_custom
+from explore_data import explore
+
+explore(load_custom())

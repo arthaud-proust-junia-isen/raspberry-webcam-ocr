@@ -15,7 +15,8 @@ Script de prétraitement des chiffres manuscrits personnalisés vers le format M
 6. Normalisation des intensités sur [0, 255].
 7. Placement dans un canevas 28x28 et centrage par calcul du centre de masse
    (barycentre des intensités).
-8. Export des fichiers binaires IDX MNIST (custom-images-idx3-ubyte & custom-labels-idx1-ubyte).
+8. Découpage stratifié train/test (même proportion de test pour chaque chiffre).
+9. Export des fichiers binaires IDX MNIST (custom-{train,test}-images-idx3-ubyte & custom-{train,test}-labels-idx1-ubyte).
 """
 
 import argparse
@@ -185,15 +186,15 @@ def preprocess_single_image(
     return canvas
 
 
-def save_idx_files(images: np.ndarray, labels: np.ndarray, output_dir: Path) -> tuple[Path, Path]:
+def save_idx_files(images: np.ndarray, labels: np.ndarray, output_dir: Path, split: str) -> tuple[Path, Path]:
     """
     Sauvegarde les images et labels au format binaire IDX officiel de MNIST :
-    - custom-images-idx3-ubyte (magic = 2051)
-    - custom-labels-idx1-ubyte (magic = 2049)
+    - custom-{split}-images-idx3-ubyte (magic = 2051)
+    - custom-{split}-labels-idx1-ubyte (magic = 2049)
     """
     n_samples, rows, cols = images.shape
-    img_path = output_dir / "custom-images-idx3-ubyte"
-    lbl_path = output_dir / "custom-labels-idx1-ubyte"
+    img_path = output_dir / f"custom-{split}-images-idx3-ubyte"
+    lbl_path = output_dir / f"custom-{split}-labels-idx1-ubyte"
 
     with open(img_path, "wb") as f:
         f.write(struct.pack(">IIII", 2051, n_samples, rows, cols))
@@ -228,7 +229,15 @@ def main() -> None:
         default=2.2,
         help="Épaisseur cible minimale du trait en pixels dans l'image 28x28 (défaut: 2.2)",
     )
+    parser.add_argument(
+        "--test-ratio",
+        type=float,
+        default=0.2,
+        help="Part des images de chaque chiffre réservée au test (défaut: 0.2, soit 80%% train / 20%% test)",
+    )
     args = parser.parse_args()
+    if not 0 < args.test_ratio < 1:
+        parser.error("--test-ratio doit être strictement entre 0 et 1")
 
     input_dir = Path(args.input_dir)
     output_dir = Path(args.output_dir)
@@ -257,12 +266,20 @@ def main() -> None:
     images_arr = np.stack(processed_images, axis=0)
     labels_arr = np.array(labels, dtype=np.uint8)
 
-    # Sauvegarde au format binaire IDX de MNIST
-    img_idx_path, lbl_idx_path = save_idx_files(images_arr, labels_arr, output_dir)
+    # Découpage stratifié : graine fixe pour que les fichiers générés restent identiques d'un lancement à l'autre
+    rng = np.random.default_rng(0)
+    test_idx = []
+    for digit in np.unique(labels_arr):
+        idx = rng.permutation(np.flatnonzero(labels_arr == digit))
+        test_idx.extend(idx[: round(len(idx) * args.test_ratio)])
+    is_test = np.zeros(len(labels_arr), dtype=bool)
+    is_test[test_idx] = True
 
     print(f"Prétraitement terminé avec succès : {len(files)} images traitées.")
-    print(f"  - Fichier IDX images        : {img_idx_path}")
-    print(f"  - Fichier IDX labels        : {lbl_idx_path}")
+    # Sauvegarde au format binaire IDX de MNIST
+    for split, mask in (("train", ~is_test), ("test", is_test)):
+        img_idx_path, lbl_idx_path = save_idx_files(images_arr[mask], labels_arr[mask], output_dir, split)
+        print(f"  - {split:5} : {mask.sum():4} images -> {img_idx_path}, {lbl_idx_path}")
     print(
         f"  - Statistiques des pixels   : min={images_arr.min()}, max={images_arr.max()}, "
         f"moyenne={images_arr.mean():.2f}, écart-type={images_arr.std():.2f}"

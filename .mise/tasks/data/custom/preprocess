@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+#MISE description="Prétraite les chiffres personnalisés (data/custom_digits) au format MNIST 28x28"
+#MISE dir="{{config_root}}"
 """
 Script de prétraitement des chiffres manuscrits personnalisés vers le format MNIST.
 

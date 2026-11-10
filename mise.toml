@@ -16,10 +16,6 @@ description = "Installe les dépendances"
 alias = "i"
 run = "uv pip install -r requirements.txt"
 
-[tasks."data:custom:preprocess"]
-description = "Prétraite les chiffres personnalisés (data/custom_digits) au format MNIST 28x28"
-run = "python utils/preprocess_custom_digits.py"
-
 [tasks.setup]
 description = "Mets en place le projet"
 run = ["mise install", "mise run install", "mise run data:mnist:download"]

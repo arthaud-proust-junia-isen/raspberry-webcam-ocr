@@ -2,7 +2,6 @@
 #MISE description="Affiche des images aléatoires des chiffres custom"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils"}
-#MISE depends=["data:custom:preprocess"]
 from data_custom import load_custom
 from preview_data import preview
 

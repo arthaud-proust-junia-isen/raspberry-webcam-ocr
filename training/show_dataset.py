@@ -13,10 +13,10 @@ from MnistDataLoader import MnistDataloader
 # Set file paths based on added MNIST Datasets
 #
 input_path = dirname(abspath(__file__))
-training_images_filepath = join(input_path, 'dataset/train-images-idx3-ubyte')
-training_labels_filepath = join(input_path, 'dataset/train-labels-idx1-ubyte')
-test_images_filepath = join(input_path, 'dataset/t10k-images-idx3-ubyte')
-test_labels_filepath = join(input_path, 'dataset/t10k-labels-idx1-ubyte')
+training_images_filepath = join(input_path, '../data/mnist/train-images-idx3-ubyte')
+training_labels_filepath = join(input_path, '../data/mnist/train-labels-idx1-ubyte')
+test_images_filepath = join(input_path, '../data/mnist/t10k-images-idx3-ubyte')
+test_labels_filepath = join(input_path, '../data/mnist/t10k-labels-idx1-ubyte')
 
 #
 # Helper function to show a list of images with their relating titles

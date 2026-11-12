@@ -1,0 +1,5 @@
+# Config de `mise run train:batch` : un entraînement par combinaison des valeurs ci-dessous
+
+dataset = ["mnist", "custom"]
+epochs = [5, 10, 20, 50, 100]
+cv = [true, false]

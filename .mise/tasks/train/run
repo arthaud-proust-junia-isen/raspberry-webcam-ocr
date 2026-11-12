@@ -1,0 +1,15 @@
+#!/usr/bin/env python
+#MISE description="Entraîne le MLP sur un dataset (mnist ou custom), exporte poids, figures et résultats dans models/<dataset>-mlp-e<epochs>[-cross-validation]/"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
+import argparse
+
+from training import DATASETS, run
+
+parser = argparse.ArgumentParser(description="Entraîne le MLP et exporte ses poids, ses figures et ses résultats.")
+parser.add_argument("dataset", choices=list(DATASETS), help="Dataset d'entraînement, préfixe du dossier de sortie")
+parser.add_argument("--epochs", type=int, default=5, help="Nombre d'epochs (défaut: 5)")
+parser.add_argument("--cv", action="store_true", help="Lance d'abord une cross-validation 5 folds, puis entraîne sur tout le train (sinon : 80 %% train / 20 %% validation)")
+args = parser.parse_args()
+
+run(args.dataset, args.epochs, args.cv)

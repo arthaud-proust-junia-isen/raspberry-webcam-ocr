@@ -1,0 +1,56 @@
+#!/usr/bin/env python
+#MISE description="Lance tous les entraînements d'une config TOML (toutes les combinaisons des valeurs, défaut : training/batch.toml)"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
+import argparse
+import itertools
+import os
+import tomllib
+import traceback
+from os.path import join
+
+from training import DATASETS, run, run_dir
+
+parser = argparse.ArgumentParser(description="Lance un entraînement pour chaque combinaison des valeurs de la config.")
+parser.add_argument("config", nargs="?", default="training/batch.toml", help="Config TOML (défaut: training/batch.toml)")
+parser.add_argument("--force", action="store_true", help="Relance aussi les runs déjà présents dans models/ (sinon ils sont ignorés)")
+args = parser.parse_args()
+
+with open(args.config, "rb") as f:
+    config = tomllib.load(f)
+
+# Validation de la config : chaque clé attendue est une liste non vide de valeurs valides
+checks = {
+    "dataset": lambda v: v in DATASETS,
+    "epochs": lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0,
+    "cv": lambda v: isinstance(v, bool),
+}
+if unknown := set(config) - set(checks):
+    parser.error(f"clés inconnues dans {args.config} : {sorted(unknown)} (attendues : {list(checks)})")
+for key, check in checks.items():
+    values = config.get(key)
+    if not isinstance(values, list) or not values or not all(map(check, values)):
+        parser.error(f"{args.config} : '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
+
+combinations = list(itertools.product(config["dataset"], config["epochs"], config["cv"]))
+failed, skipped = [], []
+for i, (dataset, epochs, cv) in enumerate(combinations, 1):
+    name = f"dataset={dataset} epochs={epochs} cv={cv}"
+    # run_dir crée le dossier : on teste results.json, écrit en dernier, pour savoir si le run est complet
+    if not args.force and os.path.exists(join(run_dir(dataset, epochs, cv), "results.json")):
+        print(f"=== [{i}/{len(combinations)}] {name} : déjà fait, ignoré (--force pour relancer)")
+        skipped.append(name)
+        continue
+    print(f"\n=== [{i}/{len(combinations)}] {name}")
+    try:
+        run(dataset, epochs, cv)
+    except Exception:
+        # Un run en échec ne doit pas faire perdre les suivants
+        traceback.print_exc()
+        failed.append(name)
+
+print(f"\nBatch terminé : {len(combinations) - len(failed) - len(skipped)} faits, {len(skipped)} ignorés, {len(failed)} en échec")
+for name in failed:
+    print(f"  - échec : {name}")
+if failed:
+    raise SystemExit(1)

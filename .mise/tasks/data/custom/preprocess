@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 #MISE description="Prétraite les chiffres personnalisés (data/custom_digits) au format MNIST 28x28"
 #MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils"}
 """
 Script de prétraitement des chiffres manuscrits personnalisés vers le format MNIST.
 
@@ -16,21 +17,19 @@ Script de prétraitement des chiffres manuscrits personnalisés vers le format M
 7. Placement dans un canevas 28x28 et centrage par calcul du centre de masse
    (barycentre des intensités).
 8. Découpage stratifié train/test (même proportion de test pour chaque chiffre).
-9. Data augmentation du train uniquement (copies aléatoires : échelle 0.9-1.1, skew horizontal et vertical
-   ±15°, rotation ±15°, jamais de miroir). Le test garde les images d'origine.
-10. Export des fichiers binaires IDX MNIST (custom-{train,test}-images-idx3-ubyte & custom-{train,test}-labels-idx1-ubyte).
+9. Export des fichiers binaires IDX MNIST (custom-{train,test}-images-idx3-ubyte & custom-{train,test}-labels-idx1-ubyte).
 """
 
 import argparse
 import glob
-import math
 import os
 import re
-import struct
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageFilter
+
+from idx import save_idx
 
 
 def parse_label_from_filename(filepath: str) -> int:
@@ -189,54 +188,6 @@ def preprocess_single_image(
     return canvas
 
 
-def affine_28(img: np.ndarray, scale: float, skew_x: float, skew_y: float, rotation: float) -> np.ndarray:
-    """Applique échelle, skew horizontal/vertical et rotation (en degrés) autour du centre de l'image."""
-    shear_x = np.array([[1, math.tan(math.radians(skew_x))], [0, 1]])
-    shear_y = np.array([[1, 0], [math.tan(math.radians(skew_y)), 1]])
-    r = math.radians(rotation)
-    rot = np.array([[math.cos(r), -math.sin(r)], [math.sin(r), math.cos(r)]])
-    # PIL attend la transformation inverse (pixel de sortie -> pixel d'entrée)
-    inv = np.linalg.inv(rot @ shear_y @ shear_x * scale)
-    center = np.array([img.shape[1], img.shape[0]]) / 2
-    offset = center - inv @ center
-    coeffs = (inv[0, 0], inv[0, 1], offset[0], inv[1, 0], inv[1, 1], offset[1])
-    out = Image.fromarray(img, mode="L").transform(
-        img.shape[::-1], Image.Transform.AFFINE, coeffs, resample=Image.Resampling.BILINEAR, fillcolor=0
-    )
-    return np.asarray(out, dtype=np.uint8)
-
-
-def augment(images: np.ndarray, labels: np.ndarray, copies: int, rng: np.random.Generator) -> tuple[np.ndarray, np.ndarray]:
-    """Renvoie les images d'origine suivies de `copies` versions transformées aléatoirement de chacune."""
-    augmented = [
-        affine_28(img, rng.uniform(0.9, 1.1), rng.uniform(-15, 15), rng.uniform(-15, 15), rng.uniform(-15, 15))
-        for _ in range(copies)
-        for img in images
-    ]
-    return np.concatenate([images, np.array(augmented, dtype=np.uint8).reshape(-1, *images.shape[1:])]), np.tile(labels, copies + 1)
-
-
-def save_idx_files(images: np.ndarray, labels: np.ndarray, output_dir: Path, split: str) -> tuple[Path, Path]:
-    """
-    Sauvegarde les images et labels au format binaire IDX officiel de MNIST :
-    - custom-{split}-images-idx3-ubyte (magic = 2051)
-    - custom-{split}-labels-idx1-ubyte (magic = 2049)
-    """
-    n_samples, rows, cols = images.shape
-    img_path = output_dir / f"custom-{split}-images-idx3-ubyte"
-    lbl_path = output_dir / f"custom-{split}-labels-idx1-ubyte"
-
-    with open(img_path, "wb") as f:
-        f.write(struct.pack(">IIII", 2051, n_samples, rows, cols))
-        f.write(images.astype(np.uint8).tobytes())
-
-    with open(lbl_path, "wb") as f:
-        f.write(struct.pack(">II", 2049, n_samples))
-        f.write(labels.astype(np.uint8).tobytes())
-
-    return img_path, lbl_path
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Prétraitement des chiffres manuscrits personnalisés au format MNIST (28x28)."
@@ -263,25 +214,11 @@ def main() -> None:
         "--test-ratio",
         type=float,
         default=0.2,
-        help="Part des images d'origine de chaque chiffre réservée au test, avant augmentation du train (défaut: 0.2, soit 80%% train / 20%% test)",
-    )
-    parser.add_argument(
-        "--augment",
-        type=int,
-        default=4,
-        help="Nombre de copies augmentées ajoutées par image de train (défaut: 4, 0 pour désactiver)",
-    )
-    parser.add_argument(
-        "--seed",
-        type=int,
-        default=0,
-        help="Graine aléatoire de l'augmentation (défaut: 0). Ne change pas le découpage train/test",
+        help="Part des images de chaque chiffre réservée au test (défaut: 0.2, soit 80%% train / 20%% test)",
     )
     args = parser.parse_args()
     if not 0 < args.test_ratio < 1:
         parser.error("--test-ratio doit être strictement entre 0 et 1")
-    if args.augment < 0:
-        parser.error("--augment doit être positif ou nul")
 
     input_dir = Path(args.input_dir)
     output_dir = Path(args.output_dir)
@@ -310,7 +247,7 @@ def main() -> None:
     images_arr = np.stack(processed_images, axis=0)
     labels_arr = np.array(labels, dtype=np.uint8)
 
-    # Découpage stratifié : graine fixe pour garder le même test quelle que soit --seed
+    # Découpage stratifié, graine fixe : le test reste le même d'une exécution à l'autre
     rng = np.random.default_rng(0)
     test_idx = []
     for digit in np.unique(labels_arr):
@@ -319,16 +256,16 @@ def main() -> None:
     is_test = np.zeros(len(labels_arr), dtype=bool)
     is_test[test_idx] = True
 
-    assert np.array_equal(affine_28(images_arr[0], 1, 0, 0, 0), images_arr[0]), "la transformation identité doit être neutre"
     splits = {
-        "train": augment(images_arr[~is_test], labels_arr[~is_test], args.augment, np.random.default_rng(args.seed)),
+        "train": (images_arr[~is_test], labels_arr[~is_test]),
         "test": (images_arr[is_test], labels_arr[is_test]),
     }
 
     print(f"Prétraitement terminé avec succès : {len(files)} images traitées.")
     # Sauvegarde au format binaire IDX de MNIST
     for split, (images, labels) in splits.items():
-        img_idx_path, lbl_idx_path = save_idx_files(images, labels, output_dir, split)
+        img_idx_path, lbl_idx_path = output_dir / f"custom-{split}-images-idx3-ubyte", output_dir / f"custom-{split}-labels-idx1-ubyte"
+        save_idx(images, labels, img_idx_path, lbl_idx_path)
         print(f"  - {split:5} : {len(images):4} images -> {img_idx_path}, {lbl_idx_path}")
     print(
         f"  - Statistiques des pixels   : min={images_arr.min()}, max={images_arr.max()}, "

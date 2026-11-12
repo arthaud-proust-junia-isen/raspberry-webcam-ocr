@@ -1,0 +1,12 @@
+#!/usr/bin/env python
+#MISE description="Augmente le train du MNIST dans data/mnist_augmented/ (test inchangé)"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils"}
+#USAGE flag "--copies <copies>" default="1" help="Nombre de copies augmentées ajoutées par image de train"
+#USAGE flag "--seed <seed>" default="0" help="Graine aléatoire de l'augmentation"
+import os
+
+from augmentation import augment_train
+from data_mnist import MNIST_AUGMENTED_DIR, load_mnist
+
+augment_train(load_mnist(), MNIST_AUGMENTED_DIR, int(os.environ["usage_copies"]), int(os.environ["usage_seed"]))

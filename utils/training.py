@@ -1,4 +1,4 @@
-"""Entraînement d'un modèle ('mlp' ou 'cnn') sur un dataset ('mnist' ou 'custom'), figures et export dans
+"""Entraînement d'un modèle ('mlp' ou 'cnn') sur un dataset de DATASETS, figures et export dans
 models/<dataset>-<arch>-e<epochs>[-cross-validation]/."""
 import json
 import os
@@ -13,10 +13,11 @@ import torch.nn as nn
 import torch.optim as optim
 from torch.utils.data import DataLoader, Subset, TensorDataset
 
-from data_custom import load_custom
-from data_mnist import load_mnist
+from data_custom import load_custom, load_custom_augmented
+from data_mnist import load_mnist, load_mnist_augmented
 
-DATASETS = {'mnist': load_mnist, 'custom': load_custom}
+DATASETS = {'mnist': load_mnist, 'mnist-augmented': load_mnist_augmented,
+            'custom': load_custom, 'custom-augmented': load_custom_augmented}
 MODELS_DIR = join(dirname(dirname(abspath(__file__))), 'models')
 SEED = 0
 BATCH_SIZE = 64

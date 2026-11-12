@@ -4,6 +4,7 @@
 
 # Content downloaded outside of git
 data/mnist
+data/mnist_augmented
 
 
 ######################################################################################

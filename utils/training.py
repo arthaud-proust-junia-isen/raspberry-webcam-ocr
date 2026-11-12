@@ -1,4 +1,5 @@
-"""Entraînement du MLP sur un dataset ('mnist' ou 'custom'), figures et export dans models/<dataset>-mlp-e<epochs>[-cross-validation]/."""
+"""Entraînement d'un modèle ('mlp' ou 'cnn') sur un dataset ('mnist' ou 'custom'), figures et export dans
+models/<dataset>-<arch>-e<epochs>[-cross-validation]/."""
 import json
 import os
 import random
@@ -16,7 +17,6 @@ from data_mnist import load_mnist
 
 DATASETS = {'mnist': load_mnist, 'custom': load_custom}
 MODELS_DIR = join(dirname(dirname(abspath(__file__))), 'models')
-ARCH = 'mlp'  # nom de l'architecture dans les dossiers de sortie
 SEED = 0
 BATCH_SIZE = 64
 LEARNING_RATE = 1e-3
@@ -45,6 +45,34 @@ class MLP(nn.Module):
         return self.classifier(x)  # logits (un par chiffre), pas des probabilités
 
 
+class CNN(nn.Module):
+    """Extracteur de caractéristiques (convolutions) suivi d'un classifieur (couches denses)."""
+
+    def __init__(self):
+        super().__init__()
+        self.features = nn.Sequential(
+            nn.Dropout(p=DROPOUT),                        # désactivé par model.eval()
+            nn.Conv2d(1, 16, kernel_size=3, padding=1),   # 16 filtres 3x3, padding=1 garde la taille -> [16, 28, 28]
+            nn.ReLU(),
+            nn.MaxPool2d(2),                              # divise la taille par 2 -> [16, 14, 14]
+            nn.Conv2d(16, 32, kernel_size=3, padding=1),  # -> [32, 14, 14]
+            nn.ReLU(),
+            nn.MaxPool2d(2),                              # -> [32, 7, 7]
+        )
+        self.classifier = nn.Sequential(
+            nn.Flatten(),                                 # -> [32 * 7 * 7] = [1568]
+            nn.Linear(32 * 7 * 7, HIDDEN),
+            nn.ReLU(),
+            nn.Linear(HIDDEN, 10),
+        )
+
+    def forward(self, x):
+        return self.classifier(self.features(x))  # logits (un par chiffre), pas des probabilités
+
+
+ARCHS = {'mlp': MLP, 'cnn': CNN}
+
+
 def seed_everything():
     random.seed(SEED)
     np.random.seed(SEED)
@@ -64,9 +92,9 @@ def load_dataset(name):
     return to_dataset(*dataset['train']), to_dataset(*dataset['test'])
 
 
-def new_model():
+def new_model(arch):
     # Nouveau modèle + optimiseur pour chaque fold et pour l'entraînement final
-    model = MLP().to(device)
+    model = ARCHS[arch]().to(device)
     return model, optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
 
@@ -100,7 +128,7 @@ def train_one_epoch(model, optimizer, loader):
     return total_loss / len(loader.dataset), correct / len(loader.dataset)
 
 
-def cross_validate(name, k=5, epochs=5):
+def cross_validate(name, arch, k=5, epochs=5):
     """Cross-validation k-fold sur le train. Renvoie {'train loss', 'train acc', 'val loss', 'val acc'} en tableaux [k, epochs]."""
     seed_everything()
     train_full, _ = load_dataset(name)
@@ -113,7 +141,7 @@ def cross_validate(name, k=5, epochs=5):
         train_idx = np.concatenate([f for i, f in enumerate(folds) if i != fold])
         train_loader = DataLoader(Subset(train_full, train_idx), batch_size=BATCH_SIZE, shuffle=True)
         val_loader = DataLoader(Subset(train_full, folds[fold]), batch_size=BATCH_SIZE)
-        model, optimizer = new_model()
+        model, optimizer = new_model(arch)
 
         for epoch in range(epochs):
             curves['train loss'][fold, epoch], curves['train acc'][fold, epoch] = train_one_epoch(model, optimizer, train_loader)
@@ -127,7 +155,7 @@ def cross_validate(name, k=5, epochs=5):
     return curves
 
 
-def train(name, epochs=5, validation=True):
+def train(name, arch, epochs=5, validation=True):
     """Entraîne, évalue sur le test et renvoie (modèle, dataset de test, métriques).
 
     validation=True : entraîne sur (1 - VAL_RATIO) du train et valide sur le reste à chaque epoch.
@@ -142,7 +170,7 @@ def train(name, epochs=5, validation=True):
         n_val = int(len(train_full) * VAL_RATIO)
         val_loader = DataLoader(Subset(train_full, perm[:n_val]), batch_size=BATCH_SIZE)
         train_full = Subset(train_full, perm[n_val:])
-    model, optimizer = new_model()
+    model, optimizer = new_model(arch)
     train_loader = DataLoader(train_full, batch_size=BATCH_SIZE, shuffle=True)
     curves = {key: [] for key in ['train loss', 'train acc'] + (['val loss', 'val acc'] if validation else [])}
     for epoch in range(epochs):
@@ -152,16 +180,16 @@ def train(name, epochs=5, validation=True):
         print(f"Epoch {epoch + 1:02d} | " + " | ".join(f"{LABELS[key]}={value:.4f}" for key, value in zip(curves, values)))
 
     test_loss, test_acc = evaluate(model, DataLoader(test_full, batch_size=BATCH_SIZE))
-    print(f"TEST ({name}) | loss={test_loss:.4f} | précision={test_acc:.4f}")
+    print(f"TEST ({name}, {arch}) | loss={test_loss:.4f} | précision={test_acc:.4f}")
     metrics = {'test loss': test_loss, 'test acc': test_acc}
     if validation:
         metrics |= {'val loss': curves['val loss'][-1], 'val acc': curves['val acc'][-1]}
     return model, test_full, metrics | {'curves': curves}
 
 
-def run_dir(dataset, epochs, cv):
+def run_dir(dataset, arch, epochs, cv):
     """Crée et renvoie le dossier du run : models/<dataset>-<arch>-e<epochs>, suffixé de -cross-validation si cv."""
-    path = join(MODELS_DIR, f'{dataset}-{ARCH}-e{epochs}' + ('-cross-validation' if cv else ''))
+    path = join(MODELS_DIR, f'{dataset}-{arch}-e{epochs}' + ('-cross-validation' if cv else ''))
     os.makedirs(path, exist_ok=True)
     return path
 
@@ -176,7 +204,7 @@ def export(model, out_dir):
     pt_path, bin_path = output_path(out_dir, 'weights', 'pt'), output_path(out_dir, 'weights', 'bin')
     # Rechargement : model.load_state_dict(torch.load(path))
     torch.save(model.state_dict(), pt_path)
-    # Ordre : W1 [64x784], b1 [64], W2 [10x64], b2 [10] (ligne par ligne, little-endian)
+    # Tenseurs dans l'ordre du state_dict (formes affichées ci-dessous), ligne par ligne, little-endian
     with open(bin_path, 'wb') as f:
         for tensor_name, tensor in model.state_dict().items():
             print(tensor_name, tuple(tensor.shape))
@@ -184,7 +212,7 @@ def export(model, out_dir):
     print(f"Poids -> {pt_path}, {bin_path}")
 
 
-def save_results(out_dir, dataset, epochs, test_metrics, curves=None):
+def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):
     """Écrit <out_dir>/results.json : hyperparamètres et résultats (test, validation, cross-validation si fournie)."""
     results = dict(test_metrics)
     if curves is not None:
@@ -193,7 +221,7 @@ def save_results(out_dir, dataset, epochs, test_metrics, curves=None):
                     'cv val acc per fold': final_accs.tolist(),
                     'cv curves': {key: values.tolist() for key, values in curves.items()}}
     content = {
-        'hyperparameters': {'dataset': dataset, 'arch': ARCH, 'epochs': epochs,
+        'hyperparameters': {'dataset': dataset, 'arch': arch, 'epochs': epochs,
                             'cv folds': 0 if curves is None else len(curves['val acc']),
                             'validation split': VAL_RATIO if 'val acc' in test_metrics else 0,
                             'batch size': BATCH_SIZE, 'learning rate': LEARNING_RATE, 'optimizer': 'Adam',
@@ -250,28 +278,28 @@ def save_figures(figures, out_dir):
         print(f"Figure -> {path}")
 
 
-def save(model, dataset, epochs, test_metrics, figures, curves=None):
+def save(model, dataset, arch, epochs, test_metrics, figures, curves=None):
     """Enregistre poids, figures ({name: fig}) et results.json dans le dossier du run, et renvoie ce dossier.
 
     curves : sortie de cross_validate, None sans cross-validation.
     """
-    out_dir = run_dir(dataset, epochs, curves is not None)
+    out_dir = run_dir(dataset, arch, epochs, curves is not None)
     export(model, out_dir)
     save_figures(figures, out_dir)
-    save_results(out_dir, dataset, epochs, test_metrics, curves)
+    save_results(out_dir, dataset, arch, epochs, test_metrics, curves)
     return out_dir
 
 
-def run(dataset, epochs, cv):
+def run(dataset, arch, epochs, cv):
     """Entraînement complet : cross-validation si cv, entraînement final, figures et sauvegarde. Renvoie le dossier du run.
 
     cv=True : cross-validation 5 folds puis entraînement sur tout le train.
     cv=False : entraînement avec validation sur VAL_RATIO du train.
     """
-    curves = cross_validate(dataset, epochs=epochs) if cv else None
-    model, test, test_metrics = train(dataset, epochs=epochs, validation=not cv)
+    curves = cross_validate(dataset, arch, epochs=epochs) if cv else None
+    model, test, test_metrics = train(dataset, arch, epochs=epochs, validation=not cv)
     figures = plot_predictions(model, test) | plot_curves(curves if cv else test_metrics['curves'])
-    out_dir = save(model, dataset, epochs, test_metrics, figures, curves)
+    out_dir = save(model, dataset, arch, epochs, test_metrics, figures, curves)
     for fig in figures.values():
         plt.close(fig)  # libère la mémoire pendant un batch
     return out_dir

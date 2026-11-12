@@ -1,9 +1,12 @@
 #!/usr/bin/env python
-#MISE description="Entraîne le MLP sur un dataset (mnist ou custom), exporte poids, figures et résultats dans models/<dataset>-mlp-e<epochs>[-cross-validation]/"
+#MISE description="Entraîne un modèle (mlp ou cnn) sur un dataset (mnist ou custom), exporte poids, figures et résultats dans models/<dataset>-<arch>-e<epochs>[-cross-validation]/"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
 #USAGE arg "<dataset>" help="Dataset d'entraînement, préfixe du dossier de sortie" {
 #USAGE   choices "mnist" "custom"
+#USAGE }
+#USAGE flag "--arch <arch>" default="mlp" help="Architecture du modèle" {
+#USAGE   choices "mlp" "cnn"
 #USAGE }
 #USAGE flag "--epochs <epochs>" default="5" help="Nombre d'epochs"
 #USAGE flag "--cv" help="Lance d'abord une cross-validation 5 folds, puis entraîne sur tout le train (sinon : 80 % train / 20 % validation)"
@@ -15,4 +18,4 @@ from training import run
 epochs = int(os.environ["usage_epochs"])
 if epochs <= 0:
     raise SystemExit("--epochs doit être strictement positif")
-run(os.environ["usage_dataset"], epochs, os.environ.get("usage_cv") == "true")
+run(os.environ["usage_dataset"], os.environ["usage_arch"], epochs, os.environ.get("usage_cv") == "true")

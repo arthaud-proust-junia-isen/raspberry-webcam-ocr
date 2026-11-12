@@ -3,6 +3,7 @@ models/<dataset>-<arch>-e<epochs>[-cross-validation]/."""
 import json
 import os
 import random
+import time
 from os.path import join, dirname, abspath
 
 import matplotlib.pyplot as plt
@@ -112,6 +113,17 @@ def evaluate(model, loader):
     return total_loss / total, correct / total
 
 
+@torch.no_grad()
+def confusion_matrix(model, loader):
+    """Matrice 10x10 (liste de listes) : ligne = vrai chiffre, colonne = chiffre prédit."""
+    model.eval()
+    matrix = torch.zeros(10, 10, dtype=torch.long)
+    for x, y in loader:
+        preds = model(x.to(device)).argmax(dim=1).cpu()
+        matrix += torch.bincount(y * 10 + preds, minlength=100).reshape(10, 10)
+    return matrix.tolist()
+
+
 def train_one_epoch(model, optimizer, loader):
     """Entraîne une epoch et renvoie (loss, précision) moyennes, mesurées pendant l'apprentissage (dropout actif)."""
     model.train()
@@ -129,12 +141,16 @@ def train_one_epoch(model, optimizer, loader):
 
 
 def cross_validate(name, arch, k=5, epochs=5):
-    """Cross-validation k-fold sur le train. Renvoie {'train loss', 'train acc', 'val loss', 'val acc'} en tableaux [k, epochs]."""
+    """Cross-validation k-fold sur le train.
+
+    Renvoie {'train loss', 'train acc', 'val loss', 'val acc'} en tableaux [k, epochs], et 'time s' (durée totale en secondes).
+    """
     seed_everything()
     train_full, _ = load_dataset(name)
     folds = np.array_split(np.random.default_rng(SEED).permutation(len(train_full)), k)
     curves = {key: np.zeros((k, epochs)) for key in ('train loss', 'train acc', 'val loss', 'val acc')}
 
+    start = time.perf_counter()
     for fold in range(k):
         print(f"--- Fold {fold + 1}/{k}")
         # Le fold courant sert de validation, les autres d'entraînement
@@ -149,9 +165,10 @@ def cross_validate(name, arch, k=5, epochs=5):
             print(f"Epoch {epoch + 1:02d} | loss train={curves['train loss'][fold, epoch]:.4f} "
                   f"| loss val={curves['val loss'][fold, epoch]:.4f} | précision val={curves['val acc'][fold, epoch]:.4f}")
 
+    curves['time s'] = time.perf_counter() - start
     final_accs = curves['val acc'][:, -1]
     print(f"\nPrécision val par fold : {np.round(final_accs, 4)}")
-    print(f"Précision val (cross-validation) : {final_accs.mean():.4f} ± {final_accs.std():.4f}")
+    print(f"Précision val (cross-validation) : {final_accs.mean():.4f} ± {final_accs.std():.4f} ({curves['time s']:.1f} s)")
     return curves
 
 
@@ -160,7 +177,8 @@ def train(name, arch, epochs=5, validation=True):
 
     validation=True : entraîne sur (1 - VAL_RATIO) du train et valide sur le reste à chaque epoch.
     validation=False : entraîne sur tout le train (quand une cross-validation a déjà estimé la performance).
-    métriques : 'test loss', 'test acc', 'val loss' et 'val acc' si validation, et 'curves' (une valeur par epoch).
+    métriques : 'test loss', 'test acc', 'test confusion matrix', 'train time s' (durée de la boucle d'entraînement),
+    'val loss' et 'val acc' si validation, et 'curves' (une valeur par epoch).
     """
     seed_everything()
     train_full, test_full = load_dataset(name)
@@ -173,15 +191,20 @@ def train(name, arch, epochs=5, validation=True):
     model, optimizer = new_model(arch)
     train_loader = DataLoader(train_full, batch_size=BATCH_SIZE, shuffle=True)
     curves = {key: [] for key in ['train loss', 'train acc'] + (['val loss', 'val acc'] if validation else [])}
+    start = time.perf_counter()
     for epoch in range(epochs):
         values = train_one_epoch(model, optimizer, train_loader) + (evaluate(model, val_loader) if validation else ())
         for key, value in zip(curves, values):
             curves[key].append(value)
         print(f"Epoch {epoch + 1:02d} | " + " | ".join(f"{LABELS[key]}={value:.4f}" for key, value in zip(curves, values)))
 
-    test_loss, test_acc = evaluate(model, DataLoader(test_full, batch_size=BATCH_SIZE))
-    print(f"TEST ({name}, {arch}) | loss={test_loss:.4f} | précision={test_acc:.4f}")
-    metrics = {'test loss': test_loss, 'test acc': test_acc}
+    train_time = time.perf_counter() - start
+
+    test_loader = DataLoader(test_full, batch_size=BATCH_SIZE)
+    test_loss, test_acc = evaluate(model, test_loader)
+    print(f"TEST ({name}, {arch}) | loss={test_loss:.4f} | précision={test_acc:.4f} | entraînement en {train_time:.1f} s sur {device.type}")
+    metrics = {'test loss': test_loss, 'test acc': test_acc, 'test confusion matrix': confusion_matrix(model, test_loader),
+               'train time s': train_time}
     if validation:
         metrics |= {'val loss': curves['val loss'][-1], 'val acc': curves['val acc'][-1]}
     return model, test_full, metrics | {'curves': curves}
@@ -218,8 +241,9 @@ def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):
     if curves is not None:
         final_accs = curves['val acc'][:, -1]
         results |= {'cv val acc mean': final_accs.mean(), 'cv val acc std': final_accs.std(),
-                    'cv val acc per fold': final_accs.tolist(),
-                    'cv curves': {key: values.tolist() for key, values in curves.items()}}
+                    'cv val acc per fold': final_accs.tolist(), 'cv time s': curves['time s'],
+                    'cv curves': {key: values.tolist() for key, values in curves.items() if key != 'time s'}}
+    results['device'] = f"cuda ({torch.cuda.get_device_name(device)})" if device.type == 'cuda' else device.type
     content = {
         'hyperparameters': {'dataset': dataset, 'arch': arch, 'epochs': epochs,
                             'cv folds': 0 if curves is None else len(curves['val acc']),
@@ -270,6 +294,23 @@ def plot_predictions(model, test, n=6):
     return {'predictions': fig}
 
 
+def plot_confusion(matrix):
+    """Matrice de confusion du test (métriques['test confusion matrix']). Renvoie {'confusion': fig}."""
+    matrix = np.array(matrix)
+    fig, ax = plt.subplots(figsize=(6, 5))
+    image = ax.imshow(matrix, cmap='Blues')
+    fig.colorbar(image, ax=ax)
+    for (true, pred), count in np.ndenumerate(matrix):
+        ax.text(pred, true, count, ha='center', va='center',
+                color='white' if count > matrix.max() / 2 else 'black')  # lisible sur les cases foncées
+    ax.set_xticks(range(10))
+    ax.set_yticks(range(10))
+    ax.set_xlabel('chiffre prédit')
+    ax.set_ylabel('vrai chiffre')
+    ax.set_title('Matrice de confusion (test)')
+    return {'confusion': fig}
+
+
 def save_figures(figures, out_dir):
     """Enregistre {name: fig} dans <out_dir>/<name>.png."""
     for name, fig in figures.items():
@@ -298,7 +339,8 @@ def run(dataset, arch, epochs, cv):
     """
     curves = cross_validate(dataset, arch, epochs=epochs) if cv else None
     model, test, test_metrics = train(dataset, arch, epochs=epochs, validation=not cv)
-    figures = plot_predictions(model, test) | plot_curves(curves if cv else test_metrics['curves'])
+    figures = (plot_predictions(model, test) | plot_confusion(test_metrics['test confusion matrix'])
+               | plot_curves(curves if cv else test_metrics['curves']))
     out_dir = save(model, dataset, arch, epochs, test_metrics, figures, curves)
     for fig in figures.values():
         plt.close(fig)  # libère la mémoire pendant un batch

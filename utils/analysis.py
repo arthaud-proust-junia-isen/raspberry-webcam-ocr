@@ -26,14 +26,15 @@ def print_table(runs):
     constants = {key: values[key].pop() for key in keys if len(values[key]) == 1}
     print("Hyperparamètres communs à tous les runs : " + ", ".join(f"{k}={v}" for k, v in constants.items()))
 
-    header = varying + ['test acc', 'test loss', 'val acc']
+    header = varying + ['test acc', 'test loss', 'val acc', 'temps (s)', 'device']
     rows = []
     for run in sorted(runs, key=lambda r: -r['results']['test acc']):
         res = run['results']
         cv = (f"{res['cv val acc mean']:.4f} ± {res['cv val acc std']:.4f}" if 'cv val acc mean' in res
               else f"{res['val acc']:.4f}" if 'val acc' in res else '-')
         rows.append([str(run['hyperparameters'].get(key, '-')) for key in varying]
-                    + [f"{res['test acc']:.4f}", f"{res['test loss']:.4f}", cv])
+                    + [f"{res['test acc']:.4f}", f"{res['test loss']:.4f}", cv,
+                       f"{res['train time s']:.1f}" if 'train time s' in res else '-', res.get('device', '-')])
     widths = [max(len(cell) for cell in column) for column in zip(header, *rows)]
     for line in [header, ['-' * w for w in widths], *rows]:
         print("  ".join(cell.ljust(w) for cell, w in zip(line, widths)))

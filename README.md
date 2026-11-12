@@ -14,12 +14,12 @@ mise run setup
 
 Il est possible de lancer un batch d'entraînements avec variation d'hyperparamètres définis dans `training/batch.toml`
 
-```
-mise run train:run
+```sh
+mise run train:run -h
 ```
 
-Il est aussi possible de lancer un entraînement avec des paramètres précis
+Il est aussi possible de lancer un entraînement avec des paramètres précis sur le dataset voulu
 
-```
-mise run train:run
+```sh
+mise run train:run -h
 ```

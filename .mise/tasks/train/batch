@@ -2,7 +2,8 @@
 #MISE description="Lance tous les entraînements d'une config TOML (par dataset, toutes les combinaisons epochs x cv, défaut : training/batch.toml)"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
-import argparse
+#USAGE arg "[config]" default="training/batch.toml" help="Config TOML : une section par dataset avec ses listes epochs et cv"
+#USAGE flag "--force" help="Relance aussi les runs déjà présents dans models/ (sinon ils sont ignorés)"
 import itertools
 import os
 import tomllib
@@ -11,13 +12,20 @@ from os.path import join
 
 from training import DATASETS, run, run_dir
 
-parser = argparse.ArgumentParser(description="Lance un entraînement pour chaque combinaison des valeurs de la config.")
-parser.add_argument("config", nargs="?", default="training/batch.toml", help="Config TOML (défaut: training/batch.toml)")
-parser.add_argument("--force", action="store_true", help="Relance aussi les runs déjà présents dans models/ (sinon ils sont ignorés)")
-args = parser.parse_args()
+# mise valide les arguments déclarés par #USAGE et les transmet en variables d'environnement usage_<nom>
+config_path = os.environ["usage_config"]
+force = os.environ.get("usage_force") == "true"
 
-with open(args.config, "rb") as f:
-    config = tomllib.load(f)
+
+def error(message):
+    raise SystemExit(f"{config_path} : {message}")
+
+
+try:
+    with open(config_path, "rb") as f:
+        config = tomllib.load(f)
+except (OSError, tomllib.TOMLDecodeError) as e:
+    error(e)
 
 # Validation de la config : une section par dataset, chaque clé attendue est une liste non vide de valeurs valides
 checks = {
@@ -25,16 +33,16 @@ checks = {
     "cv": lambda v: isinstance(v, bool),
 }
 if not config:
-    parser.error(f"{args.config} : aucune section de dataset (attendues : {list(DATASETS)})")
+    error(f"aucune section de dataset (attendues : {list(DATASETS)})")
 for dataset, params in config.items():
     if dataset not in DATASETS or not isinstance(params, dict):
-        parser.error(f"{args.config} : [{dataset}] n'est pas une section de dataset valide (attendues : {list(DATASETS)})")
+        error(f"[{dataset}] n'est pas une section de dataset valide (attendues : {list(DATASETS)})")
     if unknown := set(params) - set(checks):
-        parser.error(f"{args.config} : clés inconnues dans [{dataset}] : {sorted(unknown)} (attendues : {list(checks)})")
+        error(f"clés inconnues dans [{dataset}] : {sorted(unknown)} (attendues : {list(checks)})")
     for key, check in checks.items():
         values = params.get(key)
         if not isinstance(values, list) or not values or not all(map(check, values)):
-            parser.error(f"{args.config} : [{dataset}] '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
+            error(f"[{dataset}] '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
 
 combinations = [(dataset, epochs, cv) for dataset, params in config.items()
                 for epochs, cv in itertools.product(params["epochs"], params["cv"])]
@@ -42,7 +50,7 @@ failed, skipped = [], []
 for i, (dataset, epochs, cv) in enumerate(combinations, 1):
     name = f"dataset={dataset} epochs={epochs} cv={cv}"
     # run_dir crée le dossier : on teste results.json, écrit en dernier, pour savoir si le run est complet
-    if not args.force and os.path.exists(join(run_dir(dataset, epochs, cv), "results.json")):
+    if not force and os.path.exists(join(run_dir(dataset, epochs, cv), "results.json")):
         print(f"=== [{i}/{len(combinations)}] {name} : déjà fait, ignoré (--force pour relancer)")
         skipped.append(name)
         continue

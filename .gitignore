@@ -5,6 +5,8 @@
 # Content downloaded outside of git
 data/mnist
 data/mnist_augmented
+data/custom_digits_28x28
+data/custom_digits_28x28_augmented
 
 
 ######################################################################################

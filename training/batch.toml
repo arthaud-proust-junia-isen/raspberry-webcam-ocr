@@ -1,13 +1,17 @@
-# Config de `mise run train:batch` : une section par dataset, et pour chacune
-# un entraînement par combinaison de ses valeurs (arch x epochs x cv).
-# Les runs déjà présents dans models/ sont ignorés, sauf avec --force.
+# Config de `mise run train:batch`
 
-[mnist]
-arch = ["mlp", "cnn"]
+[mnist.mlp]
 epochs = [5, 10, 20, 50, 100]
 cv = [true, false]
 
-[custom]
-arch = ["mlp", "cnn"]
+[mnist.cnn]
+epochs = [5, 10, 20]
+cv = [true, false]
+
+[custom.mlp]
 epochs = [5, 10, 20, 50, 100, 200, 500]
+cv = [true, false]
+
+[custom.cnn]
+epochs = [5, 10, 20, 50]
 cv = [true, false]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-#MISE description="Lance tous les entraînements d'une config TOML (toutes les combinaisons des valeurs, défaut : training/batch.toml)"
+#MISE description="Lance tous les entraînements d'une config TOML (par dataset, toutes les combinaisons epochs x cv, défaut : training/batch.toml)"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
 import argparse
@@ -19,20 +19,25 @@ args = parser.parse_args()
 with open(args.config, "rb") as f:
     config = tomllib.load(f)
 
-# Validation de la config : chaque clé attendue est une liste non vide de valeurs valides
+# Validation de la config : une section par dataset, chaque clé attendue est une liste non vide de valeurs valides
 checks = {
-    "dataset": lambda v: v in DATASETS,
     "epochs": lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0,
     "cv": lambda v: isinstance(v, bool),
 }
-if unknown := set(config) - set(checks):
-    parser.error(f"clés inconnues dans {args.config} : {sorted(unknown)} (attendues : {list(checks)})")
-for key, check in checks.items():
-    values = config.get(key)
-    if not isinstance(values, list) or not values or not all(map(check, values)):
-        parser.error(f"{args.config} : '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
+if not config:
+    parser.error(f"{args.config} : aucune section de dataset (attendues : {list(DATASETS)})")
+for dataset, params in config.items():
+    if dataset not in DATASETS or not isinstance(params, dict):
+        parser.error(f"{args.config} : [{dataset}] n'est pas une section de dataset valide (attendues : {list(DATASETS)})")
+    if unknown := set(params) - set(checks):
+        parser.error(f"{args.config} : clés inconnues dans [{dataset}] : {sorted(unknown)} (attendues : {list(checks)})")
+    for key, check in checks.items():
+        values = params.get(key)
+        if not isinstance(values, list) or not values or not all(map(check, values)):
+            parser.error(f"{args.config} : [{dataset}] '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
 
-combinations = list(itertools.product(config["dataset"], config["epochs"], config["cv"]))
+combinations = [(dataset, epochs, cv) for dataset, params in config.items()
+                for epochs, cv in itertools.product(params["epochs"], params["cv"])]
 failed, skipped = [], []
 for i, (dataset, epochs, cv) in enumerate(combinations, 1):
     name = f"dataset={dataset} epochs={epochs} cv={cv}"

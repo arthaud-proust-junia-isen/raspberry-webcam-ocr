@@ -1,5 +1,11 @@
-# Config de `mise run train:batch` : un entraînement par combinaison des valeurs ci-dessous
+# Config de `mise run train:batch` : une section par dataset, et pour chacune
+# un entraînement par combinaison de ses valeurs (epochs x cv).
+# Les runs déjà présents dans models/ sont ignorés, sauf avec --force.
 
-dataset = ["mnist", "custom"]
+[mnist]
 epochs = [5, 10, 20, 50, 100]
+cv = [true, false]
+
+[custom]
+epochs = [5, 10, 20, 50, 100, 200, 500]
 cv = [true, false]

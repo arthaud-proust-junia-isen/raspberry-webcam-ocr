@@ -18,8 +18,32 @@ Il est possible de lancer un batch d'entraînements avec variation d'hyperparam�
 mise run train:run -h
 ```
 
+En cas de modification des paramètres d'entraînement, il est possible de voir les entraînements manquants 
+
+```sh
+mise run train:status
+```
+
 Il est aussi possible de lancer un entraînement avec des paramètres précis sur le dataset voulu
 
 ```sh
 mise run train:run -h
 ```
+
+Enfin, il est possible d'analyser la précision des modèles 
+
+```sh
+mise run train:analyze
+```
+
+<img src="models/analysis.png">
+
+Et de récupérer le meilleur modèle : 
+
+<img src="models/_best/loss.png">
+
+<img src="models/_best/accuracy.png">
+
+<img src="models/_best/predictions.png">
+
+<img src="models/_best/confusion.png">

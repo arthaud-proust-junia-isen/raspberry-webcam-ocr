@@ -1,11 +1,13 @@
 #!/usr/bin/env python
-#MISE description="Compare les runs de models/ selon leurs hyperparamètres (tableau + figure models/analysis.png)"
+#MISE description="Compare les runs de models/ selon leurs hyperparamètres (tableau + figure models/analysis.png) et copie le meilleur dans models/_best"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
+import os
+import shutil
 import sys
 from os.path import join
 
-from analysis import load_runs, plot_runs, print_table
+from analysis import BEST_RUN, load_runs, plot_runs, print_table
 from training import MODELS_DIR
 
 runs = load_runs()
@@ -16,3 +18,13 @@ print_table(runs)
 path = join(MODELS_DIR, 'analysis.png')
 plot_runs(runs).savefig(path, bbox_inches='tight')
 print(f"\nFigure -> {path}")
+
+# Copie du run de meilleure précision de test dans models/_best
+best = max(runs, key=lambda r: r['results']['test acc'])
+best_dir = join(MODELS_DIR, BEST_RUN)
+if os.path.islink(best_dir):
+    os.remove(best_dir)
+elif os.path.exists(best_dir):
+    shutil.rmtree(best_dir)
+shutil.copytree(join(MODELS_DIR, best['run']), best_dir)
+print(f"Meilleur run ({best['results']['test acc']:.4f} en test) : {best['run']} copié dans {best_dir}")

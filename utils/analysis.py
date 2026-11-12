@@ -5,14 +5,20 @@ from collections import defaultdict
 from os.path import basename, dirname, join
 
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
+from matplotlib.ticker import NullLocator, ScalarFormatter
 
 from training import MODELS_DIR
+
+BEST_RUN = '_best'  # dossier de models/ où `mise run train:analyze` copie le meilleur run
 
 
 def load_runs():
     """Renvoie la liste des runs : {'run': nom du dossier, 'hyperparameters': {...}, 'results': {...}}."""
     runs = []
     for path in sorted(glob.glob(join(MODELS_DIR, '*', 'results.json'))):
+        if basename(dirname(path)) == BEST_RUN:
+            continue  # copie d'un run déjà listé
         with open(path) as f:
             runs.append({'run': basename(dirname(path)), **json.load(f)})
     return runs
@@ -41,25 +47,42 @@ def print_table(runs):
 
 
 def plot_runs(runs):
-    """Précision en fonction des epochs, un graphique par dataset et par arch : test (trait plein) et validation
-    de la cross-validation (pointillés). La cross-validation ne change pas le modèle final (graine fixe)."""
-    by_dataset = defaultdict(lambda: defaultdict(dict))
+    """Précision en fonction des epochs, un graphique par dataset, légende commune. Une couleur par modèle (arch, avec
+    ou sans cross-validation) : test en trait plein, validation en pointillés. Avec cross-validation le modèle final
+    est entraîné sur tout le train, sinon sur une partie : ce sont deux modèles différents."""
+    by_dataset = defaultdict(lambda: defaultdict(lambda: defaultdict(dict)))  # dataset -> modèle -> kind -> epochs -> acc
     for run in runs:
         hp, res = run['hyperparameters'], run['results']
-        by_dataset[hp['dataset']][(hp['arch'], 'test')][hp['epochs']] = res['test acc']
-        if 'cv val acc mean' in res:
-            by_dataset[hp['dataset']][(hp['arch'], f"validation (cross-validation {hp['cv folds']} folds)")][hp['epochs']] = res['cv val acc mean']
-        elif 'val acc' in res:
-            by_dataset[hp['dataset']][(hp['arch'], f"validation ({hp['validation split']:.0%} du train)")][hp['epochs']] = res['val acc']
+        arch = hp['arch'].upper()
+        model = by_dataset[hp['dataset']][f"{arch} Cross Validation" if 'cv val acc mean' in res else arch]
+        model['test'][hp['epochs']] = res['test acc']
+        if 'cv val acc mean' in res or 'val acc' in res:
+            model['validation'][hp['epochs']] = res.get('cv val acc mean', res.get('val acc'))
 
-    fig, axes = plt.subplots(1, len(by_dataset), figsize=(6 * len(by_dataset), 4), squeeze=False)
-    for ax, (dataset, curves) in zip(axes[0], sorted(by_dataset.items())):
-        for (arch, kind), points in sorted(curves.items()):
-            epochs, accs = zip(*sorted(points.items()))
-            ax.plot(epochs, accs, marker='o', linestyle='-' if kind == 'test' else '--', label=f"{arch} {kind}")
+    cols = min(2, len(by_dataset))
+    rows = -(-len(by_dataset) // cols)  # division arrondie au supérieur
+    fig, axes = plt.subplots(rows, cols, figsize=(6 * cols, 4 * rows), squeeze=False)
+    for ax in axes.flat[len(by_dataset):]:
+        ax.set_visible(False)
+    # Même couleur pour un modèle sur tous les graphiques, pour partager la légende
+    names = sorted({name for models in by_dataset.values() for name in models})
+    colors = dict(zip(names, plt.rcParams['axes.prop_cycle'].by_key()['color']))
+    styles = {'test': '-', 'validation': '--'}
+    for ax, (dataset, models) in zip(axes.flat, sorted(by_dataset.items())):
+        for name, kinds in models.items():
+            for kind, points in kinds.items():
+                epochs, accs = zip(*sorted(points.items()))
+                ax.plot(epochs, accs, marker='o', color=colors[name], linestyle=styles[kind])
         ax.set_title(f"Dataset {dataset}")
         ax.set_xscale('log')
+        # Graduations sur les epochs entraînées plutôt que les puissances de 10, pour identifier chaque run
+        ax.set_xticks(sorted({e for kinds in models.values() for points in kinds.values() for e in points}))
+        ax.xaxis.set_major_formatter(ScalarFormatter())
+        ax.xaxis.set_minor_locator(NullLocator())
         ax.set_xlabel('epochs (échelle log)')
         ax.set_ylabel('précision')
-        ax.legend()
+    handles = ([Line2D([], [], color=colors[name], marker='o') for name in names]
+               + [Line2D([], [], color='black', linestyle=style) for style in styles.values()])
+    fig.legend(handles, names + list(styles), loc='upper center', bbox_to_anchor=(0.5, 0), ncol=len(handles))
+    fig.tight_layout()  # légende sous la figure : à sauvegarder avec bbox_inches='tight' pour l'inclure
     return fig

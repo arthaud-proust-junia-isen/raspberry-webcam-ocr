@@ -4,57 +4,20 @@
 #MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
 #USAGE arg "[config]" default="training/batch.toml" help="Config TOML : une section [<dataset>.<arch>] par couple, avec ses listes epochs et cv"
 #USAGE flag "--force" help="Relance aussi les runs déjà présents dans models/ (sinon ils sont ignorés)"
-import itertools
 import os
-import tomllib
 import traceback
-from os.path import join
 
-from training import ARCHS, DATASETS, run, run_dir
+from training import load_batch, run, run_done
 
 # mise valide les arguments déclarés par #USAGE et les transmet en variables d'environnement usage_<nom>
 config_path = os.environ["usage_config"]
 force = os.environ.get("usage_force") == "true"
-
-
-def error(message):
-    raise SystemExit(f"{config_path} : {message}")
-
-
-try:
-    with open(config_path, "rb") as f:
-        config = tomllib.load(f)
-except (OSError, tomllib.TOMLDecodeError) as e:
-    error(e)
-
-# Validation de la config : une section [<dataset>.<arch>] par couple, avec des listes non vides de valeurs valides
-checks = {
-    "epochs": lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0,
-    "cv": lambda v: isinstance(v, bool),
-}
-if not config:
-    error(f"aucune section [<dataset>.<arch>] (datasets : {list(DATASETS)}, archs : {list(ARCHS)})")
-combinations = []
-for dataset, archs in config.items():
-    if dataset not in DATASETS or not isinstance(archs, dict) or not archs:
-        error(f"[{dataset}] n'est pas un dataset valide ou n'a aucune section [{dataset}.<arch>] (datasets : {list(DATASETS)})")
-    for arch, params in archs.items():
-        section = f"[{dataset}.{arch}]"
-        if arch not in ARCHS or not isinstance(params, dict):
-            error(f"{section} : architecture inconnue (attendues : {list(ARCHS)})")
-        if unknown := set(params) - set(checks):
-            error(f"{section} : clés inconnues {sorted(unknown)} (attendues : {list(checks)})")
-        for key, check in checks.items():
-            values = params.get(key)
-            if not isinstance(values, list) or not values or not all(map(check, values)):
-                error(f"{section} : '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
-        combinations += [(dataset, arch, epochs, cv) for epochs, cv in itertools.product(params["epochs"], params["cv"])]
+combinations = load_batch(config_path)
 
 failed, skipped = [], []
 for i, (dataset, arch, epochs, cv) in enumerate(combinations, 1):
     name = f"dataset={dataset} arch={arch} epochs={epochs} cv={cv}"
-    # run_dir crée le dossier : on teste results.json, écrit en dernier, pour savoir si le run est complet
-    if not force and os.path.exists(join(run_dir(dataset, arch, epochs, cv), "results.json")):
+    if not force and run_done(dataset, arch, epochs, cv):
         print(f"=== [{i}/{len(combinations)}] {name} : déjà fait, ignoré (--force pour relancer)")
         skipped.append(name)
         continue

@@ -1,0 +1,12 @@
+#!/usr/bin/env python
+#MISE description="Affiche l'avancement d'un batch : runs terminés dans models/ sur le total de la config TOML (défaut : training/batch.toml)"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils"}
+#USAGE arg "[config]" default="training/batch.toml" help="Config TOML de `mise run train:batch`"
+import os
+
+from training import load_batch, run_done
+
+combinations = load_batch(os.environ["usage_config"])
+done = sum(run_done(*c) for c in combinations)
+print(f"{done}/{len(combinations)} entraînements terminés ({done / len(combinations):.0%})")

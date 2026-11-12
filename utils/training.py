@@ -1,9 +1,11 @@
 """Entraînement d'un modèle ('mlp' ou 'cnn') sur un dataset de DATASETS, figures et export dans
 models/<dataset>-<arch>-e<epochs>[-cross-validation]/."""
+import itertools
 import json
 import os
 import random
 import time
+import tomllib
 from os.path import join, dirname, abspath
 
 import matplotlib.pyplot as plt
@@ -29,6 +31,8 @@ DROPOUT = 0.2
 HIDDEN = 64
 
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+DEVICE_NAME = f"cuda ({torch.cuda.get_device_name(device)})" if device.type == 'cuda' else device.type
+print(f"Appareil : {DEVICE_NAME}")
 criterion = nn.CrossEntropyLoss()  # attend des logits (softmax appliqué en interne)
 
 
@@ -211,11 +215,57 @@ def train(name, arch, epochs=5, validation=True):
     return model, test_full, metrics | {'curves': curves}
 
 
+def run_path(dataset, arch, epochs, cv):
+    """Dossier du run : models/<dataset>-<arch>-e<epochs>, suffixé de -cross-validation si cv."""
+    return join(MODELS_DIR, f'{dataset}-{arch}-e{epochs}' + ('-cross-validation' if cv else ''))
+
+
 def run_dir(dataset, arch, epochs, cv):
-    """Crée et renvoie le dossier du run : models/<dataset>-<arch>-e<epochs>, suffixé de -cross-validation si cv."""
-    path = join(MODELS_DIR, f'{dataset}-{arch}-e{epochs}' + ('-cross-validation' if cv else ''))
+    """Crée et renvoie le dossier du run."""
+    path = run_path(dataset, arch, epochs, cv)
     os.makedirs(path, exist_ok=True)
     return path
+
+
+def run_done(dataset, arch, epochs, cv):
+    """Vrai si le run est complet : results.json est écrit en dernier."""
+    return os.path.exists(join(run_path(dataset, arch, epochs, cv), 'results.json'))
+
+
+def load_batch(config_path):
+    """Valide une config de batch TOML et renvoie ses combinaisons (dataset, arch, epochs, cv)."""
+    def error(message):
+        raise SystemExit(f"{config_path} : {message}")
+
+    try:
+        with open(config_path, "rb") as f:
+            config = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        error(e)
+
+    # Une section [<dataset>.<arch>] par couple, avec des listes non vides de valeurs valides
+    checks = {
+        "epochs": lambda v: isinstance(v, int) and not isinstance(v, bool) and v > 0,
+        "cv": lambda v: isinstance(v, bool),
+    }
+    if not config:
+        error(f"aucune section [<dataset>.<arch>] (datasets : {list(DATASETS)}, archs : {list(ARCHS)})")
+    combinations = []
+    for dataset, archs in config.items():
+        if dataset not in DATASETS or not isinstance(archs, dict) or not archs:
+            error(f"[{dataset}] n'est pas un dataset valide ou n'a aucune section [{dataset}.<arch>] (datasets : {list(DATASETS)})")
+        for arch, params in archs.items():
+            section = f"[{dataset}.{arch}]"
+            if arch not in ARCHS or not isinstance(params, dict):
+                error(f"{section} : architecture inconnue (attendues : {list(ARCHS)})")
+            if unknown := set(params) - set(checks):
+                error(f"{section} : clés inconnues {sorted(unknown)} (attendues : {list(checks)})")
+            for key, check in checks.items():
+                values = params.get(key)
+                if not isinstance(values, list) or not values or not all(map(check, values)):
+                    error(f"{section} : '{key}' doit être une liste non vide de valeurs valides, reçu {values!r}")
+            combinations += [(dataset, arch, epochs, cv) for epochs, cv in itertools.product(params["epochs"], params["cv"])]
+    return combinations
 
 
 def output_path(out_dir, name, ext):
@@ -244,7 +294,7 @@ def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):
         results |= {'cv val acc mean': final_accs.mean(), 'cv val acc std': final_accs.std(),
                     'cv val acc per fold': final_accs.tolist(), 'cv time s': curves['time s'],
                     'cv curves': {key: values.tolist() for key, values in curves.items() if key != 'time s'}}
-    results['device'] = f"cuda ({torch.cuda.get_device_name(device)})" if device.type == 'cuda' else device.type
+    results['device'] = DEVICE_NAME
     content = {
         'hyperparameters': {'dataset': dataset, 'arch': arch, 'epochs': epochs,
                             'cv folds': 0 if curves is None else len(curves['val acc']),

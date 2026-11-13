@@ -1,0 +1,42 @@
+#!/usr/bin/env python
+#MISE description="Évalue un run de models/ sur le test d'un autre dataset (ex. un modèle MNIST sur les chiffres webcam custom) : précision globale et par chiffre"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils:training"}
+#USAGE arg "<run>" help="Dossier du run dans models/ (ex. optuna-mnist-augmented)"
+#USAGE arg "<dataset>" help="Dataset dont on prend le test" {
+#USAGE   choices "mnist" "mnist-augmented" "custom" "custom-augmented"
+#USAGE }
+import json
+import os
+from os.path import join
+
+import torch
+from torch.utils.data import DataLoader
+
+from architectures import ARCHS
+from config import HYPERPARAMS, MODELS_DIR, device
+from data import load_dataset
+from training import confusion_matrix, evaluate
+
+# mise valide les arguments déclarés par #USAGE et les transmet en variables d'environnement usage_<nom>
+run_dir, dataset = join(MODELS_DIR, os.environ["usage_run"]), os.environ["usage_dataset"]
+try:
+    with open(join(run_dir, 'results.json')) as f:
+        hyperparameters = json.load(f)['hyperparameters']
+except OSError as e:
+    raise SystemExit(f"Run introuvable : {e}")
+
+# Les anciens runs n'enregistrent pas channels (16 à l'époque) : les valeurs par défaut complètent
+hp = HYPERPARAMS | {key: hyperparameters[key] for key in HYPERPARAMS if key in hyperparameters}
+model = ARCHS[hyperparameters['arch']](hp).to(device)
+model.load_state_dict(torch.load(join(run_dir, 'weights.pt'), map_location=device))
+
+_, test = load_dataset(dataset)
+loader = DataLoader(test, batch_size=256)
+loss, acc = evaluate(model, loader)
+matrix = confusion_matrix(model, loader)
+print(f"{os.environ['usage_run']} (entraîné sur {hyperparameters['dataset']}) sur le test {dataset} ({len(test)} images) : "
+      f"précision={acc:.4f}, loss={loss:.4f}")
+for digit, row in enumerate(matrix):
+    errors = {pred: count for pred, count in enumerate(row) if pred != digit and count}
+    print(f"  {digit} : {row[digit]}/{sum(row)} bien classés" + (f", confondu avec {errors}" if errors else ""))

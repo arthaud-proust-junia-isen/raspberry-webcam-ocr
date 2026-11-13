@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 #MISE description="Affiche des images aléatoires des chiffres custom"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="utils"}
-from data_custom import load_custom
+#MISE env={PYTHONPATH="utils:training"}
+from data import load_custom
 from preview_data import preview
 
 preview(load_custom())

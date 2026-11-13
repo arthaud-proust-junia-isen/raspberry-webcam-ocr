@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader, Subset
 
 from architectures import ARCHS
 from config import HYPERPARAMS, SEED, VAL_RATIO, device
-from data import load_dataset
+from data import load_dataset, original_index
 from figures import LABELS
 
 criterion = nn.CrossEntropyLoss()  # attend des logits (softmax appliqué en interne)
@@ -70,6 +70,21 @@ def train_one_epoch(model, optimizer, loader):
     return total_loss / len(loader.dataset), correct / len(loader.dataset)
 
 
+def split_by_original(name, n):
+    """Mélange les indices 0..n-1 par image d'origine, pour qu'une image et ses copies augmentées tombent du même côté
+    d'un découpage (sinon la validation contient des quasi-doublons du train et surestime la précision).
+
+    Renvoie (indices mélangés, rang de leur image d'origine, nombre d'images d'origine). Les rangs sont croissants :
+    couper sur un rang coupe entre deux images d'origine. Sans augmentation, on retrouve permutation(n).
+    """
+    groups = original_index(name, n)
+    n_groups = groups.max() + 1
+    rank = np.empty(n_groups, dtype=int)
+    rank[np.random.default_rng(SEED).permutation(n_groups)] = np.arange(n_groups)
+    order = np.argsort(rank[groups], kind='stable')
+    return order, rank[groups[order]], n_groups
+
+
 def cross_validate(name, arch, k=5, epochs=5, hp=HYPERPARAMS):
     """Cross-validation k-fold sur le train.
 
@@ -77,7 +92,8 @@ def cross_validate(name, arch, k=5, epochs=5, hp=HYPERPARAMS):
     """
     seed_everything()
     train_full, _ = load_dataset(name)
-    folds = np.array_split(np.random.default_rng(SEED).permutation(len(train_full)), k)
+    order, ranks, n_groups = split_by_original(name, len(train_full))
+    folds = [order[np.isin(ranks, part)] for part in np.array_split(np.arange(n_groups), k)]
     curves = {key: np.zeros((k, epochs)) for key in ('train loss', 'train acc', 'val loss', 'val acc')}
 
     start = time.perf_counter()
@@ -115,10 +131,10 @@ def train(name, arch, epochs=5, validation=True, hp=HYPERPARAMS, on_epoch=None):
     train_full, test_full = load_dataset(name)
     val_loader = None
     if validation:
-        perm = np.random.default_rng(SEED).permutation(len(train_full))
-        n_val = int(len(train_full) * VAL_RATIO)
-        val_loader = DataLoader(Subset(train_full, perm[:n_val]), batch_size=hp['batch size'])
-        train_full = Subset(train_full, perm[n_val:])
+        order, ranks, n_groups = split_by_original(name, len(train_full))
+        is_val = ranks < int(n_groups * VAL_RATIO)
+        val_loader = DataLoader(Subset(train_full, order[is_val]), batch_size=hp['batch size'])
+        train_full = Subset(train_full, order[~is_val])
     model, optimizer = new_model(arch, hp)
     train_loader = DataLoader(train_full, batch_size=hp['batch size'], shuffle=True)
     curves = {key: [] for key in ['train loss', 'train acc'] + (['val loss', 'val acc'] if validation else [])}

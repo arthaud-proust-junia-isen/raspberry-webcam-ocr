@@ -43,6 +43,12 @@ Enfin, il est possible d'analyser la précision des modèles
 mise run train:analyze
 ```
 
+Et d'évaluer un modèle sur le test d'un autre dataset, par exemple un modèle MNIST sur les chiffres de la webcam
+
+```sh
+mise run train:evaluate -h
+```
+
 <img src="models/analysis.png">
 
 Et de récupérer le meilleur modèle : 

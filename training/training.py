@@ -9,7 +9,7 @@ import torch.optim as optim
 from torch.utils.data import DataLoader, Subset
 
 from architectures import ARCHS
-from config import BATCH_SIZE, LEARNING_RATE, SEED, VAL_RATIO, device
+from config import HYPERPARAMS, SEED, VAL_RATIO, device
 from data import load_dataset
 from figures import LABELS
 
@@ -23,10 +23,10 @@ def seed_everything():
     torch.use_deterministic_algorithms(True)
 
 
-def new_model(arch):
+def new_model(arch, hp):
     # Nouveau modèle + optimiseur pour chaque fold et pour l'entraînement final
-    model = ARCHS[arch]().to(device)
-    return model, optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    model = ARCHS[arch](hp).to(device)
+    return model, optim.Adam(model.parameters(), lr=hp['learning rate'])
 
 
 @torch.no_grad() # moins de mémoire, plus rapide : pas besoin des gradients pour évaluer
@@ -70,7 +70,7 @@ def train_one_epoch(model, optimizer, loader):
     return total_loss / len(loader.dataset), correct / len(loader.dataset)
 
 
-def cross_validate(name, arch, k=5, epochs=5):
+def cross_validate(name, arch, k=5, epochs=5, hp=HYPERPARAMS):
     """Cross-validation k-fold sur le train.
 
     Renvoie {'train loss', 'train acc', 'val loss', 'val acc'} en tableaux [k, epochs], et 'time s' (durée totale en secondes).
@@ -85,9 +85,9 @@ def cross_validate(name, arch, k=5, epochs=5):
         print(f"--- Fold {fold + 1}/{k}")
         # Le fold courant sert de validation, les autres d'entraînement
         train_idx = np.concatenate([f for i, f in enumerate(folds) if i != fold])
-        train_loader = DataLoader(Subset(train_full, train_idx), batch_size=BATCH_SIZE, shuffle=True)
-        val_loader = DataLoader(Subset(train_full, folds[fold]), batch_size=BATCH_SIZE)
-        model, optimizer = new_model(arch)
+        train_loader = DataLoader(Subset(train_full, train_idx), batch_size=hp['batch size'], shuffle=True)
+        val_loader = DataLoader(Subset(train_full, folds[fold]), batch_size=hp['batch size'])
+        model, optimizer = new_model(arch, hp)
 
         for epoch in range(epochs):
             curves['train loss'][fold, epoch], curves['train acc'][fold, epoch] = train_one_epoch(model, optimizer, train_loader)
@@ -102,13 +102,14 @@ def cross_validate(name, arch, k=5, epochs=5):
     return curves
 
 
-def train(name, arch, epochs=5, validation=True):
+def train(name, arch, epochs=5, validation=True, hp=HYPERPARAMS, on_epoch=None):
     """Entraîne, évalue sur le test et renvoie (modèle, dataset de test, métriques).
 
     validation=True : entraîne sur (1 - VAL_RATIO) du train et valide sur le reste à chaque epoch.
     validation=False : entraîne sur tout le train (quand une cross-validation a déjà estimé la performance).
     métriques : 'test loss', 'test acc', 'test confusion matrix', 'train time s' (durée de la boucle d'entraînement),
     'val loss' et 'val acc' si validation, et 'curves' (une valeur par epoch).
+    on_epoch(epoch, curves) : appelé après chaque epoch (train:optimize s'en sert pour arrêter les essais peu prometteurs).
     """
     seed_everything()
     train_full, test_full = load_dataset(name)
@@ -116,10 +117,10 @@ def train(name, arch, epochs=5, validation=True):
     if validation:
         perm = np.random.default_rng(SEED).permutation(len(train_full))
         n_val = int(len(train_full) * VAL_RATIO)
-        val_loader = DataLoader(Subset(train_full, perm[:n_val]), batch_size=BATCH_SIZE)
+        val_loader = DataLoader(Subset(train_full, perm[:n_val]), batch_size=hp['batch size'])
         train_full = Subset(train_full, perm[n_val:])
-    model, optimizer = new_model(arch)
-    train_loader = DataLoader(train_full, batch_size=BATCH_SIZE, shuffle=True)
+    model, optimizer = new_model(arch, hp)
+    train_loader = DataLoader(train_full, batch_size=hp['batch size'], shuffle=True)
     curves = {key: [] for key in ['train loss', 'train acc'] + (['val loss', 'val acc'] if validation else [])}
     start = time.perf_counter()
     for epoch in range(epochs):
@@ -127,10 +128,12 @@ def train(name, arch, epochs=5, validation=True):
         for key, value in zip(curves, values):
             curves[key].append(value)
         print(f"Epoch {epoch + 1:02d} | " + " | ".join(f"{LABELS[key]}={value:.4f}" for key, value in zip(curves, values)))
+        if on_epoch:
+            on_epoch(epoch, curves)
 
     train_time = time.perf_counter() - start
 
-    test_loader = DataLoader(test_full, batch_size=BATCH_SIZE)
+    test_loader = DataLoader(test_full, batch_size=hp['batch size'])
     test_loss, test_acc = evaluate(model, test_loader)
     print(f"TEST ({name}, {arch}) | loss={test_loss:.4f} | précision={test_acc:.4f} | entraînement en {train_time:.1f} s sur {device.type}")
     metrics = {'test loss': test_loss, 'test acc': test_acc, 'test confusion matrix': confusion_matrix(model, test_loader),

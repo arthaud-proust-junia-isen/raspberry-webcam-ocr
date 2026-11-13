@@ -30,6 +30,13 @@ Il est aussi possible de lancer un entraînement avec des paramètres précis su
 mise run train:run -h
 ```
 
+Ou de laisser Optuna chercher les meilleurs hyperparamètres (archi, taille de batch, learning rate, taille du réseau, dropout, epochs) sur mnist-augmented, et suivre la recherche dans un navigateur
+
+```sh
+mise run train:optimize -h
+mise run train:dashboard -h
+```
+
 Enfin, il est possible d'analyser la précision des modèles 
 
 ```sh

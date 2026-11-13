@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+#MISE description="Tableau de bord web des études de train:optimize (models/optuna.db). Depuis un autre poste : ssh -L 8080:localhost:8080 <machine>, puis http://localhost:8080"
+#MISE dir="{{config_root}}"
+#USAGE flag "--port <port>" default="8080" help="Port HTTP"
+# optuna-dashboard plante sur une base absente (il la crée vide sans ses tables)
+[ -f models/optuna.db ] || { echo "models/optuna.db absent : lancer d'abord mise run train:optimize" >&2; exit 1; }
+# Écoute seulement en local : on y accède par tunnel SSH, sans exposer le tableau de bord sur le réseau
+exec optuna-dashboard --host 127.0.0.1 --port "$usage_port" sqlite:///models/optuna.db

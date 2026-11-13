@@ -10,7 +10,7 @@ import matplotlib.pyplot as plt
 import torch
 
 from architectures import ARCHS
-from config import BATCH_SIZE, DEVICE_NAME, DROPOUT, HIDDEN, LEARNING_RATE, MODELS_DIR, SEED, VAL_RATIO
+from config import DEVICE_NAME, HYPERPARAMS, MODELS_DIR, SEED, VAL_RATIO
 from data import DATASETS
 from figures import plot_confusion, plot_curves, plot_predictions
 from training import cross_validate, train
@@ -87,7 +87,7 @@ def export(model, out_dir):
     print(f"Poids -> {pt_path}, {bin_path}")
 
 
-def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):
+def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None, hp=HYPERPARAMS):
     """Écrit <out_dir>/results.json : hyperparamètres et résultats (test, validation, cross-validation si fournie)."""
     results = dict(test_metrics)
     if curves is not None:
@@ -100,8 +100,8 @@ def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):
         'hyperparameters': {'dataset': dataset, 'arch': arch, 'epochs': epochs,
                             'cv folds': 0 if curves is None else len(curves['val acc']),
                             'validation split': VAL_RATIO if 'val acc' in test_metrics else 0,
-                            'batch size': BATCH_SIZE, 'learning rate': LEARNING_RATE, 'optimizer': 'Adam',
-                            'hidden': HIDDEN, 'dropout': DROPOUT, 'seed': SEED},
+                            'optimizer': 'Adam', 'seed': SEED,
+                            **{key: value for key, value in hp.items() if key != 'channels' or arch == 'cnn'}},
         'results': results,
     }
     path = output_path(out_dir, 'results', 'json')
@@ -118,29 +118,31 @@ def save_figures(figures, out_dir):
         print(f"Figure -> {path}")
 
 
-def save(model, dataset, arch, epochs, test_metrics, figures, curves=None):
-    """Enregistre poids, figures ({name: fig}) et results.json dans le dossier du run, et renvoie ce dossier.
+def save(model, dataset, arch, epochs, test_metrics, figures, curves=None, hp=HYPERPARAMS, out_dir=None):
+    """Enregistre poids, figures ({name: fig}) et results.json dans out_dir (défaut : dossier du run), et renvoie ce dossier.
 
     curves : sortie de cross_validate, None sans cross-validation.
     """
-    out_dir = run_dir(dataset, arch, epochs, curves is not None)
+    out_dir = out_dir or run_dir(dataset, arch, epochs, curves is not None)
+    os.makedirs(out_dir, exist_ok=True)
     export(model, out_dir)
     save_figures(figures, out_dir)
-    save_results(out_dir, dataset, arch, epochs, test_metrics, curves)
+    save_results(out_dir, dataset, arch, epochs, test_metrics, curves, hp)
     return out_dir
 
 
-def run(dataset, arch, epochs, cv):
+def run(dataset, arch, epochs, cv, hp=HYPERPARAMS, out_dir=None):
     """Entraînement complet : cross-validation si cv, entraînement final, figures et sauvegarde. Renvoie le dossier du run.
+    out_dir : dossier de sortie, défaut models/<dataset>-<arch>-e<epochs>[-cross-validation].
 
     cv=True : cross-validation 5 folds puis entraînement sur tout le train.
     cv=False : entraînement avec validation sur VAL_RATIO du train.
     """
-    curves = cross_validate(dataset, arch, epochs=epochs) if cv else None
-    model, test, test_metrics = train(dataset, arch, epochs=epochs, validation=not cv)
+    curves = cross_validate(dataset, arch, epochs=epochs, hp=hp) if cv else None
+    model, test, test_metrics = train(dataset, arch, epochs=epochs, validation=not cv, hp=hp)
     figures = (plot_predictions(model, test) | plot_confusion(test_metrics['test confusion matrix'])
                | plot_curves(curves if cv else test_metrics['curves']))
-    out_dir = save(model, dataset, arch, epochs, test_metrics, figures, curves)
+    out_dir = save(model, dataset, arch, epochs, test_metrics, figures, curves, hp, out_dir)
     for fig in figures.values():
         plt.close(fig)  # libère la mémoire pendant un batch
     return out_dir

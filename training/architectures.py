@@ -1,18 +1,17 @@
 """Architectures des modèles : MLP et CNN, sur des images [1, 28, 28] et 10 classes."""
 import torch.nn as nn
 
-from config import DROPOUT, HIDDEN
 
 
 class MLP(nn.Module):
-    def __init__(self):
+    def __init__(self, hp):
         super().__init__()
         self.classifier = nn.Sequential(
             nn.Flatten(),           # [batch, 1, 28, 28] -> [batch, 784]
-            nn.Dropout(p=DROPOUT),  # désactivé par model.eval()
-            nn.Linear(28 * 28, HIDDEN),
+            nn.Dropout(p=hp['dropout']),  # désactivé par model.eval()
+            nn.Linear(28 * 28, hp['hidden']),
             nn.ReLU(),
-            nn.Linear(HIDDEN, 10),
+            nn.Linear(hp['hidden'], 10),
         )
 
     def forward(self, x):
@@ -22,22 +21,23 @@ class MLP(nn.Module):
 class CNN(nn.Module):
     """Extracteur de caractéristiques (convolutions) suivi d'un classifieur (couches denses)."""
 
-    def __init__(self):
+    def __init__(self, hp):
         super().__init__()
+        c, hidden = hp['channels'], hp['hidden']
         self.features = nn.Sequential(
-            nn.Dropout(p=DROPOUT),                        # désactivé par model.eval()
-            nn.Conv2d(1, 16, kernel_size=3, padding=1),   # 16 filtres 3x3, padding=1 garde la taille -> [16, 28, 28]
+            nn.Dropout(p=hp['dropout']),                        # désactivé par model.eval()
+            nn.Conv2d(1, c, kernel_size=3, padding=1),     # c filtres 3x3, padding=1 garde la taille -> [c, 28, 28]
             nn.ReLU(),
-            nn.MaxPool2d(2),                              # divise la taille par 2 -> [16, 14, 14]
-            nn.Conv2d(16, 32, kernel_size=3, padding=1),  # -> [32, 14, 14]
+            nn.MaxPool2d(2),                               # divise la taille par 2 -> [c, 14, 14]
+            nn.Conv2d(c, 2 * c, kernel_size=3, padding=1), # -> [2c, 14, 14]
             nn.ReLU(),
-            nn.MaxPool2d(2),                              # -> [32, 7, 7]
+            nn.MaxPool2d(2),                               # -> [2c, 7, 7]
         )
         self.classifier = nn.Sequential(
-            nn.Flatten(),                                 # -> [32 * 7 * 7] = [1568]
-            nn.Linear(32 * 7 * 7, HIDDEN),
+            nn.Flatten(),                                  # -> [2c * 7 * 7] (1568 pour c=16)
+            nn.Linear(2 * c * 7 * 7, hidden),
             nn.ReLU(),
-            nn.Linear(HIDDEN, 10),
+            nn.Linear(hidden, 10),
         )
 
     def forward(self, x):

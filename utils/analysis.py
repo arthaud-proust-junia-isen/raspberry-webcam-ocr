@@ -54,7 +54,9 @@ def plot_runs(runs):
     for run in runs:
         hp, res = run['hyperparameters'], run['results']
         arch = hp['arch'].upper()
-        model = by_dataset[hp['dataset']][f"{arch} Cross Validation" if 'cv val acc mean' in res else arch]
+        name = f"{arch} Cross Validation" if 'cv val acc mean' in res else arch
+        # Un run optuna forme sa propre courbe au lieu d'écraser le point de la grille aux mêmes epochs
+        model = by_dataset[hp['dataset']][name + (' Optuna' if run['run'].startswith('optuna-') else '')]
         model['test'][hp['epochs']] = res['test acc']
         if 'cv val acc mean' in res or 'val acc' in res:
             model['validation'][hp['epochs']] = res.get('cv val acc mean', res.get('val acc'))

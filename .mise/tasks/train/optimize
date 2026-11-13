@@ -1,0 +1,62 @@
+#!/usr/bin/env python
+#MISE description="Cherche avec Optuna les meilleurs hyperparamètres (archi, batch, learning rate, taille, dropout, epochs) sur mnist-augmented, puis entraîne le meilleur dans models/optuna-mnist-augmented/"
+#MISE dir="{{config_root}}"
+#MISE env={PYTHONPATH="utils:training", MPLBACKEND="Agg"}
+#USAGE flag "--trials <trials>" default="50" help="Nombre d'essais à ajouter à l'étude (elle reprend là où elle s'était arrêtée)"
+#USAGE flag "--max-epochs <max_epochs>" default="50" help="Borne haute des epochs essayées"
+import os
+from os.path import join
+
+import optuna
+
+from config import HYPERPARAMS, MODELS_DIR, SEED
+from runs import run
+from training import train
+
+# mise valide les arguments déclarés par #USAGE et les transmet en variables d'environnement usage_<nom>
+# Grand train varié et augmenté : la validation y est fiable (custom n'a que 32 images de validation)
+dataset = 'mnist-augmented'
+trials, max_epochs = int(os.environ["usage_trials"]), int(os.environ["usage_max_epochs"])
+if trials <= 0 or max_epochs < 5:
+    raise SystemExit("--trials doit être strictement positif et --max-epochs au moins 5")
+
+
+def suggest(trial):
+    """Espace de recherche : renvoie (arch, epochs, hp) au format de config.HYPERPARAMS."""
+    arch = trial.suggest_categorical('arch', ['mlp', 'cnn'])
+    hp = {
+        'batch size': trial.suggest_categorical('batch size', [16, 32, 64, 128, 256]),
+        'learning rate': trial.suggest_float('learning rate', 1e-4, 1e-2, log=True),
+        'hidden': trial.suggest_int('hidden', 16, 256, log=True),
+        'dropout': trial.suggest_float('dropout', 0.0, 0.5),
+        # Filtres de la 1re convolution (la 2e en a le double), seulement pour le CNN
+        'channels': trial.suggest_int('channels', 4, 32, log=True) if arch == 'cnn' else HYPERPARAMS['channels'],
+    }
+    return arch, trial.suggest_int('epochs', 5, max_epochs, log=True), hp
+
+
+def objective(trial):
+    arch, epochs, hp = suggest(trial)
+
+    def on_epoch(epoch, curves):
+        # Abandonne l'essai si sa précision de validation est sous la médiane des essais précédents à la même epoch
+        trial.report(curves['val acc'][-1], epoch)
+        if trial.should_prune():
+            raise optuna.TrialPruned()
+
+    # On optimise la validation, jamais le test : sinon le score de test ne mesure plus la généralisation
+    _, _, metrics = train(dataset, arch, epochs=epochs, validation=True, hp=hp, on_epoch=on_epoch)
+    return metrics['val acc']
+
+
+# Étude stockée en SQLite : relancer la tâche ajoute des essais, `mise run train:dashboard` la visualise
+study = optuna.create_study(study_name=dataset, storage=f"sqlite:///{join(MODELS_DIR, 'optuna.db')}", load_if_exists=True,
+                            direction='maximize', sampler=optuna.samplers.TPESampler(seed=SEED),
+                            pruner=optuna.pruners.MedianPruner(n_warmup_steps=3))
+study.optimize(objective, n_trials=trials)
+
+best = study.best_trial
+print(f"\nMeilleur essai #{best.number} : précision val={best.value:.4f}, {best.params}")
+arch, epochs, hp = suggest(optuna.trial.FixedTrial(best.params))
+# Même découpage train/validation que pendant la recherche, puis export comme un run classique (comparé par train:analyze)
+run(dataset, arch, epochs, cv=False, hp=hp, out_dir=join(MODELS_DIR, f'optuna-{dataset}'))

@@ -1,13 +1,13 @@
 #!/usr/bin/env python
 #MISE description="Lance tous les entraînements d'une config TOML (une section par dataset et arch, toutes les combinaisons epochs x cv, défaut : training/batch.toml)"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="utils", MPLBACKEND="Agg"}
+#MISE env={PYTHONPATH="utils:training", MPLBACKEND="Agg"}
 #USAGE arg "[config]" default="training/batch.toml" help="Config TOML : une section [<dataset>.<arch>] par couple, avec ses listes epochs et cv"
 #USAGE flag "--force" help="Relance aussi les runs déjà présents dans models/ (sinon ils sont ignorés)"
 import os
 import traceback
 
-from training import load_batch, run, run_done
+from runs import load_batch, run, run_done
 
 # mise valide les arguments déclarés par #USAGE et les transmet en variables d'environnement usage_<nom>
 config_path = os.environ["usage_config"]

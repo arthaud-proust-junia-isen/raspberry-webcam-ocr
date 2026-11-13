@@ -1,6 +1,8 @@
 """Datasets d'entraînement (MNIST et chiffres custom, avec ou sans augmentation du train), chargés en TensorDataset PyTorch."""
+import os
 from os.path import abspath, dirname, join
 
+import numpy as np
 import torch
 from torch.utils.data import TensorDataset
 
@@ -47,6 +49,22 @@ DATASETS = {
     'custom': load_custom,
     'custom-augmented': load_custom_augmented
 }
+
+
+# Labels du train d'origine des datasets augmentés, dont augment() écrit les images en tête puis leurs copies dans le même ordre
+ORIGINAL_TRAIN_LABELS = {
+    'mnist-augmented': join(MNIST_DIR, 'train-labels-idx1-ubyte'),
+    'custom-augmented': join(CUSTOM_DIR, 'custom-train-labels-idx1-ubyte'),
+}
+
+
+def original_index(name, n):
+    """Indice de l'image d'origine de chacune des n images du train : une image et ses copies augmentées partagent le même."""
+    if name not in ORIGINAL_TRAIN_LABELS:
+        return np.arange(n)
+    n_originals = os.path.getsize(ORIGINAL_TRAIN_LABELS[name]) - 8  # fichier idx : en-tête de 8 octets puis un octet par label
+    assert n % n_originals == 0, f"{name} : {n} images, pas un multiple des {n_originals} images d'origine"
+    return np.arange(n) % n_originals
 
 
 def load_dataset(name):

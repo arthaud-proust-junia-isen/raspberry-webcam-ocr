@@ -18,4 +18,4 @@ run = "uv pip install -r requirements.txt"
 
 [tasks.setup]
 description = "Mets en place le projet"
-run = ["mise install", "mise run install", "mise run data:mnist:download", "mise run data:mnist:augment"]
+run = ["mise install", "mise run install", "mise run data:mnist:download", "mise run data:mnist:augment", "mise run data:custom:preprocess", "mise run data:custom:augment"]

@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 from matplotlib.ticker import NullLocator, ScalarFormatter
 
-from training import MODELS_DIR
+from config import MODELS_DIR
 
 BEST_RUN = '_best'  # dossier de models/ où `mise run train:analyze` copie le meilleur run
 

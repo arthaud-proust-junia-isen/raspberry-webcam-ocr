@@ -1,8 +1,8 @@
 #!/usr/bin/env python
 #MISE description="Explore le MNIST : distribution des classes, statistiques des pixels"
 #MISE dir="{{config_root}}"
-#MISE env={PYTHONPATH="utils"}
-from data_mnist import load_mnist
+#MISE env={PYTHONPATH="utils:training"}
+from data import load_mnist
 from explore_data import explore
 
 explore(load_mnist())

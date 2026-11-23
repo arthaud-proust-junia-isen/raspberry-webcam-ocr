@@ -1,6 +1,41 @@
 # Raspberry webcam OCR
 
-## Nécessaire
+## Description
+
+Entraîner des MLP et CNN à reconnaître des chiffres, en se basant sur le dataset MNIST et un dataset personnel. Comparer les résultats obtenus. Puis implémenter le modèle en C et l'éxécuter sur une Raspberry PI 5 avec caméra.
+
+```mermaid
+flowchart TD
+    subgraph datasets[Datasets]
+    augmenter[/Augmenter/]
+        mnist[(MNIST)]-->augmenter-->mnist_aug[(MNIST Augmented)]
+        custom[(Custom)]-->augmenter-->custom_aug[(Custom Augmented)]
+    end
+
+    datasets-.-dataset
+    
+    subgraph training[Entraînements]
+        train@{ shape: processes, label: "Entraînements" }
+        hyperp@{ shape: docs, label: "Batchs d'hyperparamètres" }-->train
+        dataset@{ shape: docs, label: "Datasets" }-->train
+        train-->models@{ shape: docs, label: "Modèles" }
+        models-->compare[Comparateur]-->best_model@{ shape: doc, label: "Meilleur modèle" }
+    end
+
+    best_model-.-model
+    subgraph rpi[Raspberry PI]
+        
+        camera@{ shape: doc, label: "Flux caméra 720p@60fps" }-->adapter[Adaptation au format 28x 8bits]
+
+        subgraph Docker
+            model@{ shape: doc, label: "Modèle" }-->inference[Inférence en C]
+
+            adapter-->inference-->output@{ shape: doc, label: "Chiffre déduit" }
+        end
+    end
+```
+
+## Outils nécessaires
 
 - [mise](https://mise.jdx.dev/)
 

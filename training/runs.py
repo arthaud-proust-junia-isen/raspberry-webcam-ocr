@@ -7,7 +7,9 @@ import tomllib
 from os.path import join
 
 import matplotlib.pyplot as plt
+import numpy as np
 import torch
+import torch.nn as nn
 
 from architectures import ARCHS
 from config import BATCH_SIZE, DEVICE_NAME, DROPOUT, HIDDEN, LEARNING_RATE, MODELS_DIR, SEED, VAL_RATIO
@@ -74,17 +76,57 @@ def output_path(out_dir, name, ext):
     return join(out_dir, f'{name}.{ext}')
 
 
+def write_txt(model, path):
+    """Écrit l'architecture et les poids du modèle dans un fichier texte lisible et facile à lire en C (fscanf).
+
+    Tokens séparés par des espaces, une couche par mot-clé dans l'ordre d'exécution, Dropout omis (inactif à l'inférence) :
+      input channels=<canaux> height=<hauteur> width=<largeur>
+      conv2d in=<in> out=<out> kernel=<kernel> padding=<padding>   (stride 1) puis weights et bias
+      linear in=<in> out=<out>                                     puis weights et bias
+      relu | flatten | maxpool2d kernel=<kernel>                   (stride = kernel)
+      end
+    weights et bias : une ligne 'weights <forme>' ou 'bias <forme>' puis leurs valeurs en ordre C, une ligne par neurone ou filtre (biais : une seule ligne), en %.9g (float32 exact).
+    Forme pour conv2d : out=<out> in=<in> kernel_h=<h> kernel_w=<w> puis out=<out> ;
+    pour linear : <out> <in> puis <out>.
+    """
+    def tensor(f, name, t, dims=None):
+        t = t.detach().cpu().numpy()
+        f.write(name + ' ' + ' '.join(f'{d}={n}' if dims else str(n) for d, n in zip(dims or t.shape, t.shape)) + '\n')
+        np.savetxt(f, t.reshape(t.shape[0] if t.ndim > 1 else 1, -1), fmt='%.9g')
+
+    with open(path, 'w') as f:
+        f.write('input channels=1 height=28 width=28\n')  # entrée de toutes les architectures (voir architectures.py)
+        for layer in model.modules():
+            if list(layer.children()) or isinstance(layer, nn.Dropout):
+                continue  # conteneurs (leurs couches suivent) et dropout
+            if isinstance(layer, nn.Conv2d):
+                assert layer.stride == (1, 1) and layer.kernel_size[0] == layer.kernel_size[1], layer
+                f.write(f'conv2d in={layer.in_channels} out={layer.out_channels} kernel={layer.kernel_size[0]} padding={layer.padding[0]}\n')
+            elif isinstance(layer, nn.Linear):
+                f.write(f'linear in={layer.in_features} out={layer.out_features}\n')
+            elif isinstance(layer, nn.MaxPool2d):
+                assert layer.stride == layer.kernel_size and isinstance(layer.kernel_size, int), layer
+                f.write(f'maxpool2d kernel={layer.kernel_size}\n')
+            elif isinstance(layer, (nn.ReLU, nn.Flatten)):
+                f.write(f'{type(layer).__name__.lower()}\n')
+            else:
+                raise ValueError(f"Couche non exportable en texte : {layer}")
+            if isinstance(layer, nn.Conv2d):
+                tensor(f, 'weights', layer.weight, ['out', 'in', 'kernel_h', 'kernel_w'])
+                tensor(f, 'bias', layer.bias, ['out'])
+            elif isinstance(layer, nn.Linear):
+                tensor(f, 'weights', layer.weight)
+                tensor(f, 'bias', layer.bias)
+        f.write('end\n')
+
+
 def export(model, out_dir):
-    """Écrit les poids dans <out_dir>/weights.pt (state_dict) et weights.bin (float32 bruts pour l'inférence en C)."""
-    pt_path, bin_path = output_path(out_dir, 'weights', 'pt'), output_path(out_dir, 'weights', 'bin')
+    """Écrit les poids dans <out_dir>/weights.pt (state_dict) et weights.txt (architecture et poids pour l'inférence en C)."""
+    pt_path, txt_path = output_path(out_dir, 'weights', 'pt'), output_path(out_dir, 'weights', 'txt')
     # Rechargement : model.load_state_dict(torch.load(path))
     torch.save(model.state_dict(), pt_path)
-    # Tenseurs dans l'ordre du state_dict (formes affichées ci-dessous), ligne par ligne, little-endian
-    with open(bin_path, 'wb') as f:
-        for tensor_name, tensor in model.state_dict().items():
-            print(tensor_name, tuple(tensor.shape))
-            tensor.cpu().numpy().astype('<f4').tofile(f)
-    print(f"Poids -> {pt_path}, {bin_path}")
+    write_txt(model, txt_path)
+    print(f"Poids -> {pt_path}, {txt_path}")
 
 
 def save_results(out_dir, dataset, arch, epochs, test_metrics, curves=None):

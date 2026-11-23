@@ -19,3 +19,11 @@ run = "uv pip install -r requirements.txt"
 [tasks.setup]
 description = "Mets en place le projet"
 run = ["mise install", "mise run install", "mise run data:mnist:download", "mise run data:mnist:augment", "mise run data:custom:preprocess", "mise run data:custom:augment"]
+
+[tasks.find_ip]
+description = "Retrouve l'IP à partir de l'adresse MAC en scannant le réseau (nécessite nmap)"
+run = """
+nmap -sn 10.40.150.0/24 # scanner JUNIA_LAB
+echo "\nIP de la Raspberry :"
+arp -a | grep "2c:cf:67:1e:fc:c1" # retrouver l'IP
+"""

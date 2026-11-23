@@ -29,6 +29,11 @@ Enfin, se connecter au réseau JUNIA_LAB ou JUNIA_STAFF, puis :
 ssh marchoust
 ```
 
+Si l'IP a changé, retrouvez-la via l'adresse mac :
+```sh
+mise run find_ip
+```
+
 ## Entraînement
 
 Il est possible de lancer un batch d'entraînements avec variation d'hyperparamètres définis dans `training/batch.toml`
@@ -46,7 +51,7 @@ mise run train:status
 Il est aussi possible de lancer un entraînement avec des paramètres précis sur le dataset voulu
 
 ```sh
-mise run train:run -h
+mise run train:batch -h
 ```
 
 Enfin, il est possible d'analyser la précision des modèles 

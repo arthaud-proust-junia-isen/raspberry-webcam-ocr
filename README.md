@@ -10,6 +10,25 @@
 mise run setup
 ```
 
+## Connexion à la RaspberryPI
+
+Stocker la clé privée dans ~/.ssh/marchoust, puis ajouter la configuration suivante :
+
+```config
+Host marchoust
+  Hostname 10.40.150.22
+  User marchoust
+  AddKeysToAgent yes
+  IdentityFile ~/.ssh/marchoust
+  IdentitiesOnly yes
+```
+
+Enfin, se connecter au réseau JUNIA_LAB ou JUNIA_STAFF, puis :
+
+```bash
+ssh marchoust
+```
+
 ## Entraînement
 
 Il est possible de lancer un batch d'entraînements avec variation d'hyperparamètres définis dans `training/batch.toml`

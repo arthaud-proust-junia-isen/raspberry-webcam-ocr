@@ -16,7 +16,7 @@ Stocker la clé privée dans ~/.ssh/marchoust, puis ajouter la configuration sui
 
 ```config
 Host marchoust
-  Hostname 10.40.150.22
+  Hostname 10.40.150.23
   User marchoust
   AddKeysToAgent yes
   IdentityFile ~/.ssh/marchoust

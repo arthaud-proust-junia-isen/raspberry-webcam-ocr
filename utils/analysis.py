@@ -129,8 +129,9 @@ def plot_augmentation(runs):
 
 
 def compare(runs):
-    """Précision de test moyenne et médiane de tous les runs (toutes epochs confondues) selon chaque facteur, les
-    autres mélangés, avec gagnant et gain : facteur -> valeur -> {'mean', 'median', 'runs'}, et 'winner'."""
+    """Précision de test moyenne et médiane (toutes epochs confondues), avec gagnant et gain : custom contre mnist,
+    puis pour chaque dataset selon chaque facteur, les autres mélangés. Découpé par dataset car leurs niveaux de
+    précision sont très différents : mélangés, ils fausseraient la comparaison des autres facteurs."""
     def stats(key, runs):
         accs = defaultdict(list)
         for run in runs:
@@ -148,9 +149,13 @@ def compare(runs):
         'arch': lambda r: r['hyperparameters']['arch'],
         'cross validation': lambda r: 'yes' if 'cv val acc mean' in r['results'] else 'no',
         'data': lambda r: 'augmented' if r['hyperparameters']['dataset'].endswith('-augmented') else 'raw',
-        'dataset': lambda r: r['hyperparameters']['dataset'].removesuffix('-augmented'),
     }
-    return {factor: stats(key, runs) for factor, key in factors.items()}
+    dataset = lambda r: r['hyperparameters']['dataset'].removesuffix('-augmented')
+    comparison = {'dataset': stats(dataset, runs)}
+    for name in sorted({dataset(r) for r in runs}):
+        subset = [r for r in runs if dataset(r) == name]
+        comparison[name] = {factor: stats(key, subset) for factor, key in factors.items()}
+    return comparison
 
 
 @torch.no_grad()

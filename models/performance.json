@@ -2,13 +2,13 @@
   "cnn": {
     "run": "mnist-augmented-cnn-e5-cross-validation",
     "test acc": 0.9909,
-    "response time ms": 0.12233300367370248,
+    "response time ms": 0.11529101175256073,
     "memory kb": 413.5390625
   },
   "mlp": {
     "run": "mnist-augmented-mlp-e100",
     "test acc": 0.9831,
-    "response time ms": 0.018207996618002653,
+    "response time ms": 0.01704200985841453,
     "memory kb": 198.7890625
   }
 }

@@ -1,13 +1,14 @@
 #!/usr/bin/env python
-#MISE description="Compare les runs de models/ selon leurs hyperparamètres (tableau + figure models/analysis.png) et copie le meilleur dans models/_best"
+#MISE description="Compare les runs de models/ selon leurs hyperparamètres (tableau, figures models/analysis.png et models/augmentation.png, comparatif models/comparison.json), copie le meilleur run de chaque arch dans models/_best_<arch> et le mesure (models/performance.json et .png)"
 #MISE dir="{{config_root}}"
 #MISE env={PYTHONPATH="utils:training", MPLBACKEND="Agg"}
+import json
 import os
 import shutil
 import sys
 from os.path import join
 
-from analysis import BEST_RUN, load_runs, plot_runs, print_table
+from analysis import BEST_RUN, compare, load_runs, measure, plot_augmentation, plot_performance, plot_runs, print_table
 from config import MODELS_DIR
 
 runs = load_runs()
@@ -18,13 +19,37 @@ print_table(runs)
 path = join(MODELS_DIR, 'analysis.png')
 plot_runs(runs).savefig(path, bbox_inches='tight')
 print(f"\nFigure -> {path}")
+path = join(MODELS_DIR, 'augmentation.png')
+plot_augmentation(runs).savefig(path, bbox_inches='tight')
+print(f"Figure -> {path}")
+path = join(MODELS_DIR, 'comparison.json')
+with open(path, 'w') as f:
+    json.dump(compare(runs), f, indent=2)
+print(f"Comparatif -> {path}")
 
-# Copie du run de meilleure précision de test dans models/_best
-best = max(runs, key=lambda r: r['results']['test acc'])
-best_dir = join(MODELS_DIR, BEST_RUN)
-if os.path.islink(best_dir):
-    os.remove(best_dir)
-elif os.path.exists(best_dir):
-    shutil.rmtree(best_dir)
-shutil.copytree(join(MODELS_DIR, best['run']), best_dir)
-print(f"Meilleur run ({best['results']['test acc']:.4f} en test) : {best['run']} copié dans {best_dir}")
+def copy_run(run, name):
+    """Copie le dossier du run dans models/<name>, en remplaçant l'ancienne copie."""
+    dst = join(MODELS_DIR, name)
+    if os.path.islink(dst):
+        os.remove(dst)
+    elif os.path.exists(dst):
+        shutil.rmtree(dst)
+    shutil.copytree(join(MODELS_DIR, run['run']), dst)
+    print(f"Meilleur run ({run['results']['test acc']:.4f} en test) : {run['run']} copié dans {dst}")
+
+
+# Temps de réponse et mémoire du meilleur run de chaque arch, copié dans models/_best_<arch>
+performance = {}
+for arch in sorted({run['hyperparameters']['arch'] for run in runs}):
+    best = max((r for r in runs if r['hyperparameters']['arch'] == arch), key=lambda r: r['results']['test acc'])
+    copy_run(best, f"{BEST_RUN}_{arch}")
+    ms, kb = measure(arch)
+    performance[arch] = {'run': best['run'], 'test acc': best['results']['test acc'],
+                         'response time ms': ms, 'memory kb': kb}
+path = join(MODELS_DIR, 'performance.json')
+with open(path, 'w') as f:
+    json.dump(performance, f, indent=2)
+print(f"Performances -> {path}")
+path = join(MODELS_DIR, 'performance.png')
+plot_performance(performance).savefig(path, bbox_inches='tight')
+print(f"Figure -> {path}")

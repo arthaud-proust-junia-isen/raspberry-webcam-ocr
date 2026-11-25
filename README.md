@@ -114,12 +114,32 @@ mise run train:analyze
 
 <img src="models/analysis.png">
 
-Et de récupérer le meilleur modèle : 
+<img src="models/augmentation.png">
 
-<img src="models/_best/loss.png">
+Et de récupérer le meilleur modèle de chaque architecture : 
 
-<img src="models/_best/accuracy.png">
+<details>
+<summary>Meilleur MLP</summary>
 
-<img src="models/_best/predictions.png">
+<img src="models/_best_mlp/loss.png">
 
-<img src="models/_best/confusion.png">
+<img src="models/_best_mlp/accuracy.png">
+
+<img src="models/_best_mlp/predictions.png">
+
+<img src="models/_best_mlp/confusion.png">
+</details>
+
+<details>
+<summary>Meilleur CNN</summary>
+
+<img src="models/_best_cnn/loss.png">
+
+<img src="models/_best_cnn/accuracy.png">
+
+<img src="models/_best_cnn/predictions.png">
+
+<img src="models/_best_cnn/confusion.png">
+</details>
+
+

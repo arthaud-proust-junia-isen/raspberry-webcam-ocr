@@ -1,0 +1,160 @@
+{
+  "dataset": {
+    "custom": {
+      "mean": 0.7213541666666666,
+      "median": 0.75,
+      "runs": 48
+    },
+    "mnist": {
+      "mean": 0.9829424999999999,
+      "median": 0.9837,
+      "runs": 40
+    },
+    "winner": {
+      "mean": {
+        "value": "mnist",
+        "gain": 0.2615883333333333
+      },
+      "median": {
+        "value": "mnist",
+        "gain": 0.23370000000000002
+      }
+    }
+  },
+  "custom": {
+    "arch": {
+      "cnn": {
+        "mean": 0.7424999999999999,
+        "median": 0.7875000000000001,
+        "runs": 20
+      },
+      "mlp": {
+        "mean": 0.70625,
+        "median": 0.725,
+        "runs": 28
+      },
+      "winner": {
+        "mean": {
+          "value": "cnn",
+          "gain": 0.03624999999999989
+        },
+        "median": {
+          "value": "cnn",
+          "gain": 0.06250000000000011
+        }
+      }
+    },
+    "cross validation": {
+      "no": {
+        "mean": 0.684375,
+        "median": 0.7,
+        "runs": 24
+      },
+      "yes": {
+        "mean": 0.7583333333333333,
+        "median": 0.7625,
+        "runs": 24
+      },
+      "winner": {
+        "mean": {
+          "value": "yes",
+          "gain": 0.07395833333333335
+        },
+        "median": {
+          "value": "yes",
+          "gain": 0.0625
+        }
+      }
+    },
+    "data": {
+      "augmented": {
+        "mean": 0.76875,
+        "median": 0.7625,
+        "runs": 24
+      },
+      "raw": {
+        "mean": 0.6739583333333333,
+        "median": 0.725,
+        "runs": 24
+      },
+      "winner": {
+        "mean": {
+          "value": "augmented",
+          "gain": 0.09479166666666672
+        },
+        "median": {
+          "value": "augmented",
+          "gain": 0.03749999999999998
+        }
+      }
+    }
+  },
+  "mnist": {
+    "arch": {
+      "cnn": {
+        "mean": 0.98844,
+        "median": 0.9883,
+        "runs": 20
+      },
+      "mlp": {
+        "mean": 0.977445,
+        "median": 0.9788,
+        "runs": 20
+      },
+      "winner": {
+        "mean": {
+          "value": "cnn",
+          "gain": 0.010994999999999977
+        },
+        "median": {
+          "value": "cnn",
+          "gain": 0.009499999999999953
+        }
+      }
+    },
+    "cross validation": {
+      "no": {
+        "mean": 0.9827,
+        "median": 0.98495,
+        "runs": 20
+      },
+      "yes": {
+        "mean": 0.983185,
+        "median": 0.9836499999999999,
+        "runs": 20
+      },
+      "winner": {
+        "mean": {
+          "value": "yes",
+          "gain": 0.0004849999999999577
+        },
+        "median": {
+          "value": "no",
+          "gain": 0.0013000000000000789
+        }
+      }
+    },
+    "data": {
+      "augmented": {
+        "mean": 0.984235,
+        "median": 0.98495,
+        "runs": 20
+      },
+      "raw": {
+        "mean": 0.98165,
+        "median": 0.98205,
+        "runs": 20
+      },
+      "winner": {
+        "mean": {
+          "value": "augmented",
+          "gain": 0.0025849999999999485
+        },
+        "median": {
+          "value": "augmented",
+          "gain": 0.0029000000000000137
+        }
+      }
+    }
+  }
+}

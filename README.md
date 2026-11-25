@@ -7,7 +7,7 @@ Entraîner des MLP et CNN à reconnaître des chiffres, en se basant sur le data
 ```mermaid
 flowchart TD
     subgraph datasets[Datasets]
-    augmenter[/Augmenter/]
+    augmenter[/Augmenteur par scale, rotate, skew/]
         mnist[(MNIST)]-->augmenter-->mnist_aug[(MNIST Augmented)]
         custom[(Custom)]-->augmenter-->custom_aug[(Custom Augmented)]
     end

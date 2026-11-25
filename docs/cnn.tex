@@ -1,0 +1,81 @@
+% Schéma du CNN (training/architectures.py). Compilable seul, ou \input depuis un rapport avec \usepackage{standalone}.
+\documentclass[tikz, border=4pt]{standalone}
+\usetikzlibrary{arrows.meta}
+\begin{document}
+\begin{tikzpicture}[font=\small, >={Stealth[length=2mm]},
+    neuron/.style={circle, draw=none, minimum size=3mm, inner sep=0pt},
+    fmap/.style={fill=teal!50, draw=teal!70!black},
+    window/.style={thick, white},
+    proj/.style={dashed, gray}]
+  % image d'entrée (grille symbolique, pas les 28 x 28 pixels réels)
+  \fill[blue!10] (0,-1.2) rectangle (2.4,1.2);
+  \draw[step=0.3, gray!60] (0,-1.2) grid (2.4,1.2);
+  \draw[thick] (0,-1.2) rectangle (2.4,1.2);
+  \node at (1.2,2.2) {Entrée};
+
+  % cartes de caractéristiques : piles de carrés décalés, la largeur de la pile suit le nombre de canaux
+  \foreach \k in {0,...,3}
+    \filldraw[fmap] (3.2+0.08*\k, 1.32-0.08*\k) rectangle ++(2.4,-2.4);   % 16 x 28 x 28
+  \foreach \k in {0,...,3}
+    \filldraw[fmap] (6.6+0.08*\k, 0.72-0.08*\k) rectangle ++(1.2,-1.2);   % 16 x 14 x 14
+  \foreach \k in {0,...,6}
+    \filldraw[fmap] (8.8+0.08*\k, 0.84-0.08*\k) rectangle ++(1.2,-1.2);   % 32 x 14 x 14
+  \foreach \k in {0,...,6}
+    \filldraw[fmap] (11.2+0.08*\k, 0.54-0.08*\k) rectangle ++(0.6,-0.6);  % 32 x 7 x 7
+
+  % fenêtre de chaque étape et sa projection sur la carte suivante (dessinées après les cartes pour rester visibles)
+  \draw[window] (1.5,0.2) rectangle (1.8,0.5);      % noyau 3 x 3 sur l'image
+  \draw[proj] (1.8,0.5) -- (4.2,-0.4);
+  \draw[proj] (1.8,0.2) -- (4.2,-0.4);
+  \draw[window] (5.0,0.3) rectangle (5.3,0.6);      % fenêtre de pooling 2 x 2
+  \draw[proj] (5.3,0.6) -- (7.2,0.1);
+  \draw[proj] (5.3,0.3) -- (7.2,0.1);
+  \draw[window] (7.55,-0.45) rectangle (7.85,-0.15); % noyau 3 x 3
+  \draw[proj] (7.85,-0.15) -- (9.7,-0.3);
+  \draw[proj] (7.85,-0.45) -- (9.7,-0.3);
+  \draw[window] (10.05,-0.1) rectangle (10.3,0.15); % fenêtre de pooling 2 x 2
+  \draw[proj] (10.3,0.15) -- (12.0,-0.25);
+  \draw[proj] (10.3,-0.1) -- (12.0,-0.25);
+
+  % vecteur aplati (16 cases symboliques pour 1568 valeurs)
+  \fill[teal!50] (12.9,-2.4) rectangle (13.2,2.4);
+  \draw[step=0.3, teal!80!black] (12.9,-2.4) grid (13.2,2.4);
+  \draw[proj] (11.8,0.54) -- (12.9,2.4);
+  \draw[proj] (12.28,-0.54) -- (12.9,-2.4);
+
+  % couche cachée (10 neurones dessinés pour 64)
+  \foreach \i/\y in {1/2.25, 2/1.75, 3/1.25, 4/0.75, 5/0.25, 6/-0.25, 7/-0.75, 8/-1.25, 9/-1.75, 10/-2.25}
+    \node[neuron, fill=red!60] (H\i) at (14.6,\y) {};
+  % couche de sortie : un logit par chiffre
+  \foreach \i/\y in {0/1.8, 1/1.4, 2/1.0, 3/0.6, 4/0.2, 5/-0.2, 6/-0.6, 7/-1.0, 8/-1.4, 9/-1.8} {
+    \node[neuron, fill=orange!70] (O\i) at (16.4,\y) {};
+    \node[anchor=west] at (16.6,\y) {\i};
+  }
+  \node at (16.4,2.6) {Sortie};
+
+  % connexions denses
+  \foreach \y in {2.25, 1.95, 1.65, 1.35, 1.05, 0.75, 0.45, 0.15, -0.15, -0.45, -0.75, -1.05, -1.35, -1.65, -1.95, -2.25}
+    \foreach \j in {1,...,10}
+      \draw[gray!50, very thin] (13.2,\y) -- (H\j);
+  \foreach \i in {1,...,10}
+    \foreach \j in {0,...,9}
+      \draw[gray!70, very thin] (H\i) -- (O\j);
+
+  % légendes : pooling au-dessus, convolutions en dessous
+  \node[align=center] at (7.3,1.6) {MaxPool $2\times2$\\$16\times14\times14$};
+  \node[align=center] at (11.6,1.6) {MaxPool $2\times2$\\$32\times7\times7$};
+  \node[align=center] at (1.2,-1.8) {image $28\times28$\\dropout $p=0{,}2$};
+  \node[align=center, anchor=north] at (4.5,-1.5) {Conv $3\times3$ + ReLU\\$16\times28\times28$};
+  \node[align=center, anchor=north] at (9.6,-1.5) {Conv $3\times3$ + ReLU\\$32\times14\times14$};
+  \node[align=center] at (13.05,-3.0) {Flatten\\1568};
+  \node[align=center] at (14.6,-3.0) {Dense 64\\ReLU};
+  \node[align=center] at (16.4,-3.0) {Dense 10\\logits};
+  \draw[<->] (3.2,-3.3) -- (12.3,-3.3) node[midway, fill=white] {Cartes de caractéristiques};
+
+  % regroupements
+  \draw (0,-3.9) -- (0,-4.1) -- (13.2,-4.1) -- (13.2,-3.9);
+  \node at (6.6,-4.5) {Extraction de caractéristiques};
+  \draw (14.3,-3.9) -- (14.3,-4.1) -- (16.9,-4.1) -- (16.9,-3.9);
+  \node at (15.6,-4.5) {Classification};
+\end{tikzpicture}
+\end{document}

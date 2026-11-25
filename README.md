@@ -4,6 +4,9 @@
 
 Entraîner des MLP et CNN à reconnaître des chiffres, en se basant sur le dataset MNIST et un dataset personnel. Comparer les résultats obtenus. Puis implémenter le modèle en C et l'éxécuter sur une Raspberry PI 5 avec caméra.
 
+<details>
+<summary>Schéma général</summary>
+
 ```mermaid
 flowchart TD
     subgraph datasets[Datasets]
@@ -34,6 +37,20 @@ flowchart TD
         end
     end
 ```
+
+</details>
+
+<details>
+<summary>Achitecture MLP</summary>
+<img src="docs/mlp.png">
+
+</details>
+
+<details>
+<summary>Architecture CNN</summary>
+<img src="docs/cnn.png">
+
+</details>
 
 ## Outils nécessaires
 

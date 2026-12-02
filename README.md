@@ -123,7 +123,7 @@ weights <number> <length>
 <W_n_0> <W_n_1> ... <W_n_l>
 end
 ```
-
+</details>
 
 ## Outils nécessaires
 

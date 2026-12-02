@@ -97,8 +97,8 @@ block
         w_0_l-.-w_n_l
         w_n_0-.-w_n_l
         b_t["bias"] b_number{{"number"}} space
-        b_0{{"b[0]"}} space b_n{{"w[n]"}}
-        b_0-."weights".->b_n
+        b_0{{"b[0]"}} space b_n{{"b[n]"}}
+        b_0-."bias".->b_n
     end
 
     classDef text fill:transparent,stroke: transparent;

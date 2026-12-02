@@ -52,6 +52,88 @@ flowchart TD
 
 </details>
 
+<details>
+    <summary>Format d'export</summary>
+
+Le fichier texte est découpé par ligne suivant ce format (jaune = text dur, violet = valeur): 
+```mermaid
+block
+    columns 1
+
+    block:input1
+        i_t["input"] i_c{{"channels"}} i_h{{"height"}} i_w{{"width"}}
+    end
+
+    l_1["layer 1"]
+    space
+    l_n["layer n"]
+    l_1-."layers".-l_n
+    
+    end1["end"]
+
+    classDef text fill:transparent,stroke: transparent;
+    class i_t,l_t,w_t,b_t text
+    classDef box fill:#ffffde80,stroke:#aaaa3333;
+    class end1 box
+```
+
+Définition de l'input :
+```mermaid
+block
+    columns 1
+
+    block:input1
+        i_t["input"] i_c{{"channels"}} i_h{{"height"}} i_w{{"width"}}
+    end
+
+    classDef text fill:transparent,stroke: transparent;
+    class i_t,l_t,w_t,b_t text
+    classDef box fill:#ffffde80,stroke:#aaaa3333;
+    class end1 box
+```
+
+Définition d'une layer :
+```mermaid
+block
+    columns 1
+
+    op{{"Operation<br>(flatten|relu)"}}
+    
+    block:layerw1
+        columns 3
+        l_t["linear"] l_in{{"in"}} l_out{{"out"}}
+        w_t["weights"] w_number{{"number"}} w_lenght{{"lenght"}}
+        w_0_0{{"w[0][0]"}} space w_0_l{{"w[0][l]"}}
+        space:3
+        w_n_0{{"w[n][0]"}} space w_n_l{{"w[n][l]"}}
+        w_0_0-.-w_0_l
+        w_0_0-.-w_n_0
+        w_0_0-.->w_n_l
+        w_0_l-.-w_n_l
+        w_n_0-.-w_n_l
+        b_t["bias"] b_number{{"number"}}
+    end
+
+    classDef text fill:transparent,stroke: transparent;
+    class i_t,l_t,w_t,b_t text
+    classDef box fill:#ffffde80,stroke:#aaaa3333;
+    class end1 box
+```
+
+Définition de l'output :
+```mermaid
+block
+    columns 1
+
+    end1["end"]
+
+    classDef text fill:transparent,stroke: transparent;
+    class i_t,l_t,w_t,b_t text
+    classDef box fill:#ffffde80,stroke:#aaaa3333;
+    class end1 box
+```
+</details>
+
 ## Outils nécessaires
 
 - [mise](https://mise.jdx.dev/)

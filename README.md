@@ -87,7 +87,7 @@ block
     block:layerw1
         columns 3
         l_t["linear"] l_in{{"in"}} l_out{{"out"}}
-        w_t["weights"] w_number{{"number"}} w_lenght{{"lenght"}}
+        w_t["weights"] w_number{{"number"}} w_length{{"length"}}
         w_0_0{{"w[0][0]"}} space w_0_l{{"w[0][l]"}}
         space:3
         w_n_0{{"w[n][0]"}} space w_n_l{{"w[n][l]"}}

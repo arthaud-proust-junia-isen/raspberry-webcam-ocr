@@ -93,12 +93,12 @@ block
         w_n_0{{"w[n][0]"}} space w_n_l{{"w[n][l]"}}
         w_0_0-.-w_0_l
         w_0_0-.-w_n_0
-        w_0_0-.->w_n_l
+        w_0_0-."weights".->w_n_l
         w_0_l-.-w_n_l
         w_n_0-.-w_n_l
-        b_t["bias"] b_number{{"number"}}
-        b_0{{"b[0]"}} space w_n{{"w[n]"}}
-        b_0-.-b_n
+        b_t["bias"] b_number{{"number"}} space
+        b_0{{"b[0]"}} space b_n{{"w[n]"}}
+        b_0-."weights".->b_n
     end
 
     classDef text fill:transparent,stroke: transparent;

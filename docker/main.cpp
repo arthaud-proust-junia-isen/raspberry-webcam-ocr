@@ -7,36 +7,10 @@
 #include <chrono>
 #include <csignal>
 #include <atomic>
+#include <model.h>
 
 std::atomic<bool> running(true);
 void sigHandler(int) { running = false; }
-
-// class Model {
-// public:
-//     double couche1_poid_par_neuronne_par_entree[out][in] = {
-//         {poids neuron 0 pour l'entrée 0,.., poid neuron 0 pour l'entrée 783},
-//         ...
-//         {poids neuron 63 pour l'entrée 1,.., poid neuron 63 pour l'entrée 783},
-//     };
-//     double couche1_biais_par_neuronne[out] = {
-//         biais neuron 0,
-//         biais neuron 2,
-//         ...
-//         biais neuron 63,
-//     };
-    
-//     double couche2_poid_par_neuronne_par_entree[out][in] = {
-//         {poids neuron 0 pour l'entrée 0,.., poid neuron 0 pour l'entrée 63},
-//         ...
-//         {poids neuron 9 pour l'entrée 0,.., poid neuron 9 pour l'entrée 63},
-//     };
-//     double couche2_biais_par_neuronne[out] = {
-//         biais neuron 1,
-//         biais neuron 2,
-//         ...
-//         biais neuron 63,
-//     };
-// };
 
 
 int main(int argc, char** argv) {

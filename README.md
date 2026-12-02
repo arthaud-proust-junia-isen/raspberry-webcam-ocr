@@ -110,23 +110,25 @@ block
 Formalisme pur :
 ```code
 input channels=<channels> height=<height> width=<width>
-<flatten|relu>
+[...]
+flatten|relu|maxpool2d kernel=<kernel>
+[...]
 linear in=<in> out=<out>
-weights <number> <length>
-<W_0_0> <W_0_1> ... <W_0_l>
+weights <out> <in>
+<W_0_0> <W_0_1> ... <W_0_in-1>
 ...weights
-<W_n_0> <W_n_1> ... <W_n_l>
-bias <number>
-<B_0> <B_1> ... <B_n>
-...layers
-<flatten|relu>
-linear in=<in> out=<out>
-weights <number> <length>
-<W_0_0> <W_0_1> ... <W_0_l>
+<W_out-1_0> <W_out-1_1> ... <W_out-1_in-1>
+bias <out>
+<B_0> <B_1> ... <B_out-1>
+[...]
+conv2d in=<in> out=<out> kernel=<kernel> padding=<padding>
+weights out=<out> in=<in> kernel_h=<kernel> kernel_w=<kernel>
+<W_0_0_0_0> <W_0_0_0_1> ... <W_0_0_kernel-1_kernel-1> <W_0_1_0_0> ... <W_0_in-1_kernel-1_kernel-1>
 ...weights
-<W_n_0> <W_n_1> ... <W_n_l>
-bias <number>
-<B_0> <B_1> ... <B_n>
+<W_out-1_0_0_0> ... <W_out-1_in-1_kernel-1_kernel-1>
+bias out=<out>
+<B_0> <B_1> ... <B_out-1>
+[...]
 end
 ```
 </details>

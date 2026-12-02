@@ -97,7 +97,7 @@ Définition d'une layer :
 block
     columns 1
 
-    op{{"Operation<br>(flatten|relu)"}}
+    op{{"operation<br>(flatten|relu)"}}
     
     block:layerw1
         columns 3

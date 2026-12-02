@@ -77,7 +77,7 @@ block
     class end1 box
 ```
 
-Architecture d'une couche :
+Architecture d'une couche linéaire :
 ```mermaid
 block
     columns 1
@@ -105,6 +105,39 @@ block
     class i_t,l_t,w_t,b_t text
     classDef box fill:#ffffde80,stroke:#aaaa3333;
     class end1 box
+```
+
+Architecture d'une couche conv2d :
+```mermaid
+block
+    columns 1
+
+    op{{"operation<br>(relu|maxpool2d)"}}
+
+    block:layerconv
+        columns 5
+        c_t["conv2d"] c_in{{"in"}} c_out{{"out"}} c_kernel{{"kernel"}} c_padding{{"padding"}}
+        w_t["weights"] w_out{{"out"}} w_in{{"in"}} w_kh{{"kernel_h"}} w_kw{{"kernel_w"}}
+        t["i=0 à out-1, j=0 à in-1, k=0 à kernel_h-1, l=0 à kernel_w-1"]:5
+        w_0_a{{"w[0][0][0][0]"}} w_0_b{{"w[0][0][0][l]"}} w_0_c{{"w[0][0][k][l]"}} w_0_d{{"w[0][j][k][l]"}} space
+        space:5
+        w_i_a{{"w[i][0][0][0]"}} w_i_b{{"w[i][0][0][l]"}} w_i_c{{"w[i][0][k][l]"}} w_i_d{{"w[i][j][k][l]"}} space
+        w_0_a-.-w_0_b
+        w_0_b-.-w_0_c
+        w_0_c-.-w_0_d
+        w_i_a-.-w_i_b
+        w_i_b-.-w_i_c
+        w_i_c-.-w_i_d
+        w_0_a-.-w_i_a
+        w_0_d-.-w_i_d
+        w_0_a-."weights".->w_i_d
+        b_t["bias"] b_out{{"out"}} space:3
+        b_0{{"b[0]"}} space:2 b_i{{"b[i]"}} space
+        b_0-."bias".->b_i
+    end
+
+    classDef text fill:transparent,stroke: transparent;
+    class c_t,w_t,b_t,t text
 ```
 
 Formalisme pur :

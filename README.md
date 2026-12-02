@@ -55,7 +55,7 @@ flowchart TD
 <details>
     <summary>Format d'export</summary>
 
-L'architecture du format texte est découpée par ligne suivant ce format (jaune = text dur, violet = valeur): 
+L'architecture du format texte est découpée suivant ce format (jaune = text dur, violet = valeur): 
 ```mermaid
 block
     columns 1
@@ -77,7 +77,7 @@ block
     class end1 box
 ```
 
-Architecture d'une layer :
+Architecture d'une couche :
 ```mermaid
 block
     columns 1

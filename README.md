@@ -111,7 +111,7 @@ Architecture d'une couche conv2d :
 block
     columns 1
 
-    op{{"operation<br>(relu|maxpool2d)"}}
+    op{{"operation<br>(relu|maxpool2d kernel=<kernel>)"}}
 
     block:layerconv
         columns 5
@@ -155,9 +155,9 @@ bias <out>
 relu|maxpool2d kernel=<kernel>
 conv2d in=<in> out=<out> kernel=<kernel> padding=<padding>
 weights out=<out> in=<in> kernel_h=<kernel> kernel_w=<kernel>
-<W_0_0_0_0> <W_0_0_0_1> ... <W_0_0_kernel-1_kernel-1> <W_0_1_0_0> ... <W_0_in-1_kernel-1_kernel-1>
+<W_0_0_0_0> <W_0_0_0_1> ... <W_0_0_kernel-1_kernel-1> <W_0_1_0_0> ... <W_0_in-1_kernel_h-1_kernel_w-1>
 ...weights
-<W_out-1_0_0_0> ... <W_out-1_in-1_kernel-1_kernel-1>
+<W_out-1_0_0_0> ... <W_out-1_in-1_kernel_h-1_kernel_w-1>
 bias out=<out>
 <B_0> <B_1> ... <B_out-1>
 [...]

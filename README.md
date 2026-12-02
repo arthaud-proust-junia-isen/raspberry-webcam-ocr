@@ -83,28 +83,27 @@ block
     columns 1
 
     op{{"operation<br>(flatten|relu)"}}
-    
-    block:layerw1
+
+    block:layerlinear
         columns 3
         l_t["linear"] l_in{{"in"}} l_out{{"out"}}
-        w_t["weights"] w_number{{"number"}} w_length{{"length"}}
-        w_0_0{{"w[0][0]"}} space w_0_l{{"w[0][l]"}}
+        w_t["weights"] w_out{{"out"}} w_in{{"in"}}
+        t["i=0 à out-1, j=0 à in-1"]:3
+        w_0_a{{"w[0][0]"}} space w_0_b{{"w[0][j]"}}
         space:3
-        w_n_0{{"w[n][0]"}} space w_n_l{{"w[n][l]"}}
-        w_0_0-.-w_0_l
-        w_0_0-.-w_n_0
-        w_0_0-."weights".->w_n_l
-        w_0_l-.-w_n_l
-        w_n_0-.-w_n_l
-        b_t["bias"] b_number{{"number"}} space
-        b_0{{"b[0]"}} space b_n{{"b[n]"}}
-        b_0-."bias".->b_n
+        w_i_a{{"w[i][0]"}} space w_i_b{{"w[i][j]"}}
+        w_0_a-.-w_0_b
+        w_i_a-.-w_i_b
+        w_0_a-.-w_i_a
+        w_0_b-.-w_i_b
+        w_0_a-."weights".->w_i_b
+        b_t["bias"] b_out{{"out"}} space
+        b_0{{"b[0]"}} space b_i{{"b[i]"}}
+        b_0-."bias".->b_i
     end
 
     classDef text fill:transparent,stroke: transparent;
-    class i_t,l_t,w_t,b_t text
-    classDef box fill:#ffffde80,stroke:#aaaa3333;
-    class end1 box
+    class l_t,w_t,b_t,t text
 ```
 
 Architecture d'une couche conv2d :
@@ -144,8 +143,7 @@ Formalisme pur :
 ```code
 input channels=<channels> height=<height> width=<width>
 [...]
-flatten|relu|maxpool2d kernel=<kernel>
-[...]
+flatten|relu
 linear in=<in> out=<out>
 weights <out> <in>
 <W_0_0> <W_0_1> ... <W_0_in-1>
@@ -154,6 +152,7 @@ weights <out> <in>
 bias <out>
 <B_0> <B_1> ... <B_out-1>
 [...]
+relu|maxpool2d kernel=<kernel>
 conv2d in=<in> out=<out> kernel=<kernel> padding=<padding>
 weights out=<out> in=<in> kernel_h=<kernel> kernel_w=<kernel>
 <W_0_0_0_0> <W_0_0_0_1> ... <W_0_0_kernel-1_kernel-1> <W_0_1_0_0> ... <W_0_in-1_kernel-1_kernel-1>

@@ -97,6 +97,8 @@ block
         w_0_l-.-w_n_l
         w_n_0-.-w_n_l
         b_t["bias"] b_number{{"number"}}
+        b_0{{"b[0]"}} space w_n{{"w[n]"}}
+        b_0-.-b_n
     end
 
     classDef text fill:transparent,stroke: transparent;
@@ -114,6 +116,8 @@ weights <number> <length>
 <W_0_0> <W_0_1> ... <W_0_l>
 ...weights
 <W_n_0> <W_n_1> ... <W_n_l>
+bias <number>
+<B_0> <B_1> ... <B_n>
 ...layers
 <flatten|relu>
 linear in=<in> out=<out>
@@ -121,6 +125,8 @@ weights <number> <length>
 <W_0_0> <W_0_1> ... <W_0_l>
 ...weights
 <W_n_0> <W_n_1> ... <W_n_l>
+bias <number>
+<B_0> <B_1> ... <B_n>
 end
 ```
 </details>

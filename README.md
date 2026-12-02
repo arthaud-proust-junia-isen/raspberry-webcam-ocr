@@ -55,7 +55,7 @@ flowchart TD
 <details>
     <summary>Format d'export</summary>
 
-Le fichier texte est découpé par ligne suivant ce format (jaune = text dur, violet = valeur): 
+L'architecture du format texte est découpée par ligne suivant ce format (jaune = text dur, violet = valeur): 
 ```mermaid
 block
     columns 1
@@ -77,22 +77,7 @@ block
     class end1 box
 ```
 
-Définition de l'input :
-```mermaid
-block
-    columns 1
-
-    block:input1
-        i_t["input"] i_c{{"channels"}} i_h{{"height"}} i_w{{"width"}}
-    end
-
-    classDef text fill:transparent,stroke: transparent;
-    class i_t,l_t,w_t,b_t text
-    classDef box fill:#ffffde80,stroke:#aaaa3333;
-    class end1 box
-```
-
-Définition d'une layer :
+Architecture d'une layer :
 ```mermaid
 block
     columns 1
@@ -120,19 +105,25 @@ block
     class end1 box
 ```
 
-Définition de l'output :
-```mermaid
-block
-    columns 1
-
-    end1["end"]
-
-    classDef text fill:transparent,stroke: transparent;
-    class i_t,l_t,w_t,b_t text
-    classDef box fill:#ffffde80,stroke:#aaaa3333;
-    class end1 box
+Formalisme pur :
+```code
+input channels=<channels> height=<height> width=<width>
+<flatten|relu>
+linear in=<in> out=<out>
+weights <number> <length>
+<W_0_0> <W_0_1> ... <W_0_l>
+...weights
+<W_n_0> <W_n_1> ... <W_n_l>
+...layers
+<flatten|relu>
+linear in=<in> out=<out>
+weights <number> <length>
+<W_0_0> <W_0_1> ... <W_0_l>
+...weights
+<W_n_0> <W_n_1> ... <W_n_l>
+end
 ```
-</details>
+
 
 ## Outils nécessaires
 

@@ -8,7 +8,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY main.cpp Makefile ./
+COPY main.cpp model.cpp weights.txt Makefile ./
 RUN make
 
 ENTRYPOINT ["./app"]
